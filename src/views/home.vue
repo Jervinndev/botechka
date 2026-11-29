@@ -395,7 +395,7 @@ const avatars = [
                         <p class="text-blue-600 font-extrabold text-xl mb-1">01</p>
                         <p class="font-semibold text-gray-900 mb-1">Consult</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Present your prescription or health record at the Botika ng Bayan.
+                            Present your prescription or health record at the Botika ng Bayan staff.
                         </p>
                     </div>
 
@@ -403,15 +403,15 @@ const avatars = [
                         <p class="text-blue-600 font-extrabold text-xl mb-1">02</p>
                         <p class="font-semibold text-gray-900 mb-1">Recieve</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Medicines are dispensed FEFO ( nearest expiry first) and recorded.
+                            Receive available medicines, dispensed using FEFO (nearest expiry first) and properly recorded.
                         </p>
                     </div>
 
                     <div class="border border-black/5 rounded-2xl p-5">
                         <p class="text-blue-600 font-extrabold text-xl mb-1">03</p>
-                        <p class="font-semibold text-gray-900 mb-1">Monitor</p>
+                        <p class="font-semibold text-gray-900 mb-1">Record</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Every release updates stock, analytics and the demand analytics.
+                            Your medicine distribution and beneficiary records are documented and updated.
                         </p>
                     </div>
 
@@ -419,15 +419,15 @@ const avatars = [
                         <p class="text-blue-600 font-extrabold text-xl mb-1">04</p>
                         <p class="font-semibold text-gray-900 mb-1">Monitor</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Every release updates stock, analytics and the demand analytics.
+                            Medicine stocks, distribution records, and availability are monitored through the system.
                         </p>
                     </div>
 
                     <div class="border border-black/5 rounded-2xl p-5">
                         <p class="text-blue-600 font-extrabold text-xl mb-1">05</p>
-                        <p class="font-semibold text-gray-900 mb-1">Monitor</p>
+                        <p class="font-semibold text-gray-900 mb-1">Replenish</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Every release updates stock, analytics and the demand analytics.
+                            Low-stock medicines are identified to help staff prepare restocking requests and maintain medicine availability.
                         </p>
                     </div>
                 </div>
