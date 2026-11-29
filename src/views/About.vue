@@ -30,24 +30,24 @@ const objectivesItems = [
 
 const faq = [
     {
-        question: 'Ano ang RHUBoTechka?',
-        answer: 'Ang RHUBoTechka ay isang inventory management system na ginawa para sa Botika ng Bayan sa Barangay Calumpang, Binangonan, Rizal. Tinutulungan nito ang RHU staff na subaybayan ang stock levels, batch numbers, expiration dates, at demand forecasting ng mga gamot.'
+        question: 'Ano ang BoTechka?',
+        answer: 'Ang BoTechka ay isang inventory management system na ginawa para sa Botika ng Bayan sa Barangay Calumpang, Binangonan, Rizal. Tinutulungan nito ang staff na subaybayan ang stock levels, batch numbers, expiration dates, at demand forecasting ng mga gamot.'
     },
     {
         question: 'Sino ang maaaring gumamit ng sistema?',
-        answer: 'Ang RHUBoTechka ay para sa mga admin at staff ng Botika ng Bayan na namamahala ng inventory, distribution, at reports. Kailangan ng isang authorized account para makapag-log in sa dashboard.'
+        answer: 'Ang BoTechka ay para sa mga admin at staff ng Botika ng Bayan na namamahala ng inventory, distribution, at reports. Kailangan ng isang authorized account para makapag-log in sa dashboard.'
     },
     {
         question: 'Paano gumagana ang inventory forecasting?',
-        answer: 'Sinusuri ng sistema ang distribution history para tantiyahin kung aling mga gamot ang mabilis o mabagal maubos, para makapaghanda nang maaga ang RHU staff sa mga restock request.'
+        answer: 'Sinusuri ng sistema ang distribution history para tantiyahin kung aling mga gamot ang mabilis o mabagal maubos, para makapaghanda nang maaga ang Botika ng Bayan staff sa mga restock request.'
     },
     {
-        question: 'May bayad ba ang paggamit ng RHUBoTechka?',
-        answer: 'Hindi. Ang RHUBoTechka ay isang internal na sistema para sa Botika ng Bayan, walang bayad ang paggamit nito para sa RHU staff.'
+        question: 'May bayad ba ang paggamit ng BoTechka?',
+        answer: 'Hindi. Ang BoTechka ay isang internal na sistema para sa Botika ng Bayan, walang bayad ang paggamit nito para sa Botika ng Bayan staff.'
     },
     {
         question: 'Paano ako makakakuha ng account?',
-        answer: 'Mag-click sa "Get Started" o "Register" button sa itaas, punan ang iyong impormasyon, at piliin ang iyong role. Kakailanganin ng approval mula sa RHU admin bago maka-access sa buong dashboard.'
+        answer: 'Mag-click sa "Get Started" o "Register" button sa itaas, punan ang iyong impormasyon, at piliin ang iyong role. Kakailanganin ng approval mula sa Botika ng Bayan admin bago maka-access sa buong dashboard.'
     }
 ]
 
@@ -60,12 +60,12 @@ const faq = [
             <div class="pointer-events-none absolute -right-24 -top-20 h-80 w-80 rounded-full bg-blue-200/40 blur-3xl"></div>
             <div class="relative mx-auto grid max-w-7xl gap-10 lg:grid-cols-2 lg:items-center">
                 <div>
-                    <p class="font-inter text-sm font-semibold uppercase tracking-[0.18em] text-blue-700">Tungkol sa RHUBoTechka</p>
+                    <p class="font-inter text-sm font-semibold uppercase tracking-[0.18em] text-blue-700">Tungkol sa BoTechka</p>
                     <h1 class="mt-4 font-outfit text-4xl font-black leading-tight text-gray-900 sm:text-5xl">
                         Naglilingkod sa <span class="text-blue-700">kalusugan</span> ng Calumpang
                     </h1>
                     <p class="mt-5 max-w-xl font-inter text-base leading-relaxed text-gray-600 sm:text-lg">
-                        Ang RHUBoTechka ay isang comprehensive na sistema para sa inventory management,
+                        Ang BoTechka ay isang comprehensive na sistema para sa inventory management,
                         distribution monitoring, at inventory forecasting — tinutulungan ang Botika ng
                         Bayan sa Binangonan, Rizal na mapanatili ang sapat na suplay ng gamot para sa
                         komunidad.
@@ -112,7 +112,7 @@ const faq = [
                 FAQ
             </span>
             <h2 class="text-3xl font-extrabold font-outfit text-[#404040] mb-2">Frequently Asked Questions</h2>
-            <p class="text-[#808080] font-outfit mb-10">Everything you need to know about RHUBoTechka.</p>
+            <p class="text-[#808080] font-outfit mb-10">Everything you need to know about BoTechka.</p>
             <div class="space-y-4 text-left">
                 <details v-for="(faq, index) in faq" :key="index" class="group overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm">
                     <summary class="list-none cursor-pointer flex items-center justify-between gap-4 px-6 py-5">
