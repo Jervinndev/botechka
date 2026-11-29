@@ -32,14 +32,14 @@ const forWhom = [
         rotation: 'rotate-4'
     },
     {
-        title: 'RURAL HEALTH UNIT',
-        description: 'The RHU oversees and supervises the operations of the Botika ng Bayan in Calumpang.',
+        title: 'LOCAL GOVERNMENT UNIT (LGU)',
+        description: 'Supports and manages public health programs and essential resources.',
         icon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H5m14 0h2M5 21H3m8-14h.01M11 11h.01M11 15h.01M15 7h.01M15 11h.01M15 15h.01M7 7h.01"/></svg>`,
         rotation: '-rotate-4'
     },
     {
-        title: 'CALUMPANG COMMUNITY',
-        description: 'The entire barangay relying on a consistent and dependable supply of medicine from the Botika ng Bayan.',
+        title: 'BINANGONAN COMMUNITY',
+        description: 'The residents of Binangonan relying on accessible and dependable medicine supplies from the Botika ng Bayan.',
         icon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-4.13a4 4 0 100-8 4 4 0 000 8zm-6 8v-2a4 4 0 014-4h4a4 4 0 014 4v2H7z"/></svg>`,
         rotation: 'rotate-4'
     },
@@ -70,8 +70,8 @@ const features = ref([
         icon: ShoppingBag
     },
     {
-        title: 'Inventory Forecasting',
-        description: 'Identify fast- and slow-moving medicines to improve stock planning.',
+        title: 'Analytics',
+        description: 'Displays medicine usage, stock levels, and expiration status.',
         icon: TrendingUp
 
     },
@@ -81,8 +81,8 @@ const features = ref([
         icon: CalendarClock
     },
     {
-        title: 'Reports & Analytics',
-        description: 'Generate detailed inventory, distribution, and expiration reports.',
+        title: 'Reports',
+        description: 'Generates detailed inventory, distribution, expiration, and operational reports.',
         icon: MessageSquare
 
     }
@@ -103,17 +103,17 @@ const benepisyaryoSteps = ref([
     {
         num: '03',
         title: 'Monitor',
-        desc: 'Review updates on stock levels, analytics, and demand forecasts.'
+        desc: 'Review updates on stock levels, and analytics.'
     },
     {
         num: '04',
-        title: 'Forecast',
-        desc: 'Get automatic alerts when supplies fall below safe thresholds.'
+        title: 'Analysis and Alerts',
+        desc: 'Get automatic alerts and analyticswhen supplies fall below safe thresholds.'
     },
     {
         num: '05',
         title: 'Replenish',
-        desc: 'Send restock requests directly to the Municipal Rural Health Unit.'
+        desc: 'Send restock requests directly to the Municipal Health Office.'
     }
 ])
 
@@ -135,13 +135,13 @@ const sistemaSteps = ref([
     },
     {
         num: '04',
-        title: 'Review forecasts',
+        title: 'Review Analytics and Alerts',
         desc: 'Check which medicines are running low or nearing their stock thresholds.'
     },
     {
         num: '05',
         title: 'Submit a requisition',
-        desc: 'Prepare and submit a restock request to the RHU for the supplies you need.'
+        desc: 'Prepare and submit a restock request to the Botika ng Bayan for the supplies you need.'
     }
 ])
 
@@ -164,7 +164,7 @@ const avatars = [
                         <div class="h-2 w-2 bg-blue-700 rounded-full">
                             <div class="h-2 w-2 bg-blue-700 rounded-full animate-ping"></div>
                         </div>
-                        <p class="text-gray-700 text-sm">Rural Health Unit &middot; Botika ng Bayan</p>
+                        <p class="text-gray-700 text-sm">Botika ng Bayan &middot; Binangonan, Rizal</p>
                     </div>
 
                     <h1 class="text-4xl 2xl:text-6xl font-black font-FiraSans leading-10 2xl:leading-18 text-black/70">
@@ -276,7 +276,7 @@ const avatars = [
                 </h2>
                 <p class="2xl:text-lg text-md font-poppins text-gray-700 leading-relaxed">
                     Botechka is a comprehensive system for inventory management, distribution monitoring, and
-                    forecasting. It helps Botika ng Bayan in Binangonan, Rizal maintain a dependable medicine supply
+                    analytics. It helps Botika ng Bayan in Binangonan, Rizal maintain a dependable medicine supply
                     for the community.
                 </p>
                 <div class="flex flex-col gap-2">
@@ -411,7 +411,7 @@ const avatars = [
                         <p class="text-blue-600 font-extrabold text-xl mb-1">03</p>
                         <p class="font-semibold text-gray-900 mb-1">Monitor</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Every release updates stock, analytics and the demand forecast.
+                            Every release updates stock, analytics and the demand analytics.
                         </p>
                     </div>
 
@@ -419,7 +419,7 @@ const avatars = [
                         <p class="text-blue-600 font-extrabold text-xl mb-1">04</p>
                         <p class="font-semibold text-gray-900 mb-1">Monitor</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Every release updates stock, analytics and the demand forecast.
+                            Every release updates stock, analytics and the demand analytics.
                         </p>
                     </div>
 
@@ -427,7 +427,7 @@ const avatars = [
                         <p class="text-blue-600 font-extrabold text-xl mb-1">05</p>
                         <p class="font-semibold text-gray-900 mb-1">Monitor</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Every release updates stock, analytics and the demand forecast.
+                            Every release updates stock, analytics and the demand analytics.
                         </p>
                     </div>
                 </div>
@@ -443,7 +443,7 @@ const avatars = [
                 <h2 class="text-2xl font-extrabold text-gray-900 mb-3">Paano Gamitin ang Sistema</h2>
                 <p class="text-gray-500 leading-relaxed mb-8">
                     Sundin ang mga sumusunod na hakbang para sa mabilis at maayos na pamamahala ng imbentaryo at
-                    forecasting.
+                    analytics.
                 </p>
 
                 <div class=" flex flex-col gap-3">
@@ -493,7 +493,7 @@ const avatars = [
                             04
                         </div>
                         <div>
-                            <p class="font-semibold text-gray-900 mb-1">Suriin ang Forecasting</p>
+                            <p class="font-semibold text-gray-900 mb-1">Suriin ang Alerts at Analytics</p>
                             <p class="text-gray-500 text-sm leading-relaxed">
                                 Abangan ang mga gamot na malapit nang maubos o abot sa low-stock threshold.
                             </p>
@@ -508,7 +508,7 @@ const avatars = [
                         <div>
                             <p class="font-semibold text-gray-900 mb-1">Mag-submit ng Requisition</p>
                             <p class="text-gray-500 text-sm leading-relaxed">
-                                Gumawa at magpasa ng restock request para sa mga kinakailangang suplay patungo sa RHU.
+                                Gumawa at magpasa ng restock request para sa mga kinakailangang suplay patungo sa Botika ng Bayan.
                             </p>
                         </div>
                     </div>
@@ -529,7 +529,7 @@ const avatars = [
                     <p class="font-inter text-sm font-semibold uppercase tracking-[0.18em] text-white">Contact</p>
                     <h2 class="mt-2 font-FiraSans text-3xl font-bold sm:text-4xl">Questions about Botika ng Bayan?</h2>
                     <p class="mt-4 max-w-xl font-inter leading-relaxed text-white">
-                        Contact the Rural Health Unit for questions about services, eligibility, or using BoTechka.
+                        Contact the Botika ng Bayan for questions about services, eligibility, or using BoTechka.
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/10 bg-blue-50/10 backdrop-blur-2xl p-6 sm:p-6">
@@ -539,11 +539,11 @@ const avatars = [
                             <Mail class="h-5 w-5" />
                         </div>
                         <div>
-                            <h3 class="font-outfit text-lg font-semibold">Botika ng Bayan · RHU</h3>
+                            <h3 class="font-outfit text-lg font-semibold">Botika ng Bayan · Binangonan, Rizal</h3>
                             <p class="mt-1 font-inter text-sm leading-relaxed text-gray-50">Barangay Calumpang,
                                 Binangonan,
                                 Rizal</p>
-                            <a href="mailto:support@rhubotechka.local"
+                            <a href="mailto:support@botechka.local"
                                 class="mt-4 inline-flex rounded-lg bg-white px-4 py-2.5 font-inter text-sm font-semibold text-black transition hover:bg-blue-800 hover:text-white">
                                 Email us
                             </a>
