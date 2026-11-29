@@ -46,10 +46,26 @@ const forWhom = [
 ]
 
 const faqs = ref([
-    { question: 'Do I need a prescription to receive medicine?', open: false },
-    { question: 'Who is eligible to receive free medicine?', open: false },
-    { question: 'How often can I receive medicine?', open: false },
-    { question: 'What are the Botika ng Bayan operating hours?', open: false },
+    {
+        question: 'Do I need a prescription to receive medicine?',
+        answer: "A valid prescription may be required depending on the type of medicine requested and the health center's guidelines.",
+        open: false
+    },
+    {
+        question: 'Who is eligible to receive free medicine?',
+        answer: 'Qualified residents of Binangonan, including senior citizens, persons with disabilities (PWDs), and other eligible beneficiaries.',
+        open: false
+    },
+    {
+        question: 'How often can I receive medicine?',
+        answer: 'Medicine availability and release frequency depend on the prescribed dosage, available stocks, and Botika ng Bayan guidelines.',
+        open: false
+    },
+    {
+        question: 'What are the Botika ng Bayan operating hours?',
+        answer: 'Operating hours depend on the schedule set by the Botika ng Bayan. Please contact the staff for the latest schedule.',
+        open: false
+    },
 ])
 
 
@@ -279,15 +295,22 @@ const avatars = [
                     analytics. It helps Botika ng Bayan in Binangonan, Rizal maintain a dependable medicine supply
                     for the community.
                 </p>
-                <div class="flex flex-col gap-2">
-                    <div v-for="faq in faqs" :key="faq.question"
-                        class="bg-white p-4 rounded-3xl border border-black/5 flex items-center justify-between cursor-pointer transition-all"
-                        @click="faq.open = !faq.open">
+                <div
+                    v-for="faq in faqs"
+                    :key="faq.question"
+                    class="bg-white p-4 rounded-3xl border border-black/5 cursor-pointer transition-all"
+                    @click="faq.open = !faq.open"
+                >
+                    <div class="flex items-center justify-between">
                         <span class="text-md font-regular font-poppins text-gray-700">{{ faq.question }}</span>
                         <span
                             class="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm shrink-0 transition-transform"
-                            :class="{ 'rotate-45': faq.open }">+</span>
+                            :class="{ 'rotate-45': faq.open }"
+                        >+</span>
                     </div>
+                    <p v-if="faq.open" class="mt-3 text-sm text-gray-600 font-poppins leading-relaxed">
+                        {{ faq.answer }}
+                    </p>
                 </div>
             </div>
         </div>
