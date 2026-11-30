@@ -32,9 +32,13 @@ async function fetchReportData() {
         const [medicinesResult, transactionsResult, beneficiariesResult, requestsResult, auditResult] = await Promise.all([
             supabase.from('medicines').select('*').is('archived_at', null).order('created_at', { ascending: false }),
             supabase.from('distribution_transactions').select(`
-                distribution_transaction_id, distribution_date, purpose, returned_at,
+                distribution_transaction_id, distribution_date, purpose, returned_at, voided_at,
                 beneficiaries(first_name, middle_name, last_name, suffix),
-                distribution_items(quantity, medicine_name, unit)
+                distribution_items(
+                    quantity, unit_price, medicine_name, unit,
+                    medicine:medicines(category),
+                    distribution_returns(return_id, quantity, medicine_condition, beneficiary_credit, created_at, verified_by)
+                )
             `).order('distribution_date', { ascending: false }),
             supabase.from('beneficiaries').select('*').is('archived_at', null).order('created_at', { ascending: false }),
             supabase.from('medicine_requests').select('request_id, status, created_at, beneficiary_name, medicine_name, quantity')
@@ -69,6 +73,21 @@ function inDateRange(dateValue) {
     if (startDate.value && date < new Date(`${startDate.value}T00:00:00`)) return false
     if (endDate.value && date > new Date(`${endDate.value}T23:59:59.999`)) return false
     return true
+}
+
+function getTransactionGrossValue(transaction) {
+    return (transaction.distribution_items || []).reduce(
+        (total, item) => total + Number(item.unit_price || 0) * Number(item.quantity || 0), 0
+    )
+}
+
+function getReturnValue(item, returnRecord) {
+    return Number(returnRecord.beneficiary_credit
+        ?? Number(item.unit_price || 0) * Number(returnRecord.quantity || 0))
+}
+
+function formatCurrency(value) {
+    return `₱${Number(value || 0).toFixed(2)}`
 }
 
 const reportRows = computed(() => {
@@ -110,10 +129,9 @@ const reportRows = computed(() => {
             expiry: medicine.expiration_date,
             status: Number(medicine.quantity) === 0 ? 'Out of stock' : Number(medicine.quantity) <= Math.max(0, Number(medicine.restock_level) || 0) ? 'Low stock' : 'Available'
         }))
-    } else if (selectedReport.value === 'Dispensing' || selectedReport.value === 'Return') {
+    } else if (selectedReport.value === 'Dispensing') {
         rows = reportData.value.transactions
             .filter((transaction) => inDateRange(transaction.distribution_date))
-            .filter((transaction) => selectedReport.value !== 'Return' || transaction.returned_at)
             .map((transaction) => ({
                 id: `DIST-${String(transaction.distribution_transaction_id).padStart(4, '0')}`,
                 date: transaction.distribution_date,
@@ -124,10 +142,57 @@ const reportRows = computed(() => {
                     transaction.beneficiaries?.suffix
                 ].filter(Boolean).join(' '),
                 items: transaction.distribution_items?.map((item) => `${item.medicine_name} (${item.quantity} ${item.unit || 'units'})`).join(', '),
-                quantity: transaction.distribution_items?.reduce((total, item) => total + Number(item.quantity || 0), 0),
+                quantity: transaction.distribution_items?.reduce((total, item) => total + Number(item.quantity || 0), 0) || 0,
+                grossValue: formatCurrency(getTransactionGrossValue(transaction)),
+                returnedQuantity: (transaction.distribution_items || []).reduce(
+                    (total, item) => total + (item.distribution_returns || [])
+                        .reduce((itemTotal, record) => itemTotal + Number(record.quantity || 0), 0), 0
+                ),
+                returnedValue: formatCurrency((transaction.distribution_items || []).reduce(
+                    (total, item) => total + (item.distribution_returns || [])
+                        .reduce((itemTotal, record) => itemTotal + getReturnValue(item, record), 0), 0
+                )),
+                netValue: formatCurrency(getTransactionGrossValue(transaction)
+                    - (transaction.distribution_items || []).reduce(
+                        (total, item) => total + (item.distribution_returns || [])
+                            .reduce((itemTotal, record) => itemTotal + getReturnValue(item, record), 0), 0
+                    )),
                 purpose: transaction.purpose,
-                status: transaction.returned_at ? 'Returned' : 'Dispensed'
+                status: transaction.voided_at ? 'Voided'
+                    : transaction.returned_at ? 'Returned'
+                        : transaction.distribution_items?.some((item) => item.distribution_returns?.length)
+                            ? 'Partially returned' : 'Dispensed'
             }))
+    } else if (selectedReport.value === 'Return') {
+        rows = reportData.value.transactions.flatMap((transaction) =>
+            (transaction.distribution_items || []).flatMap((item) =>
+                (item.distribution_returns || [])
+                    .filter((returnRecord) => inDateRange(returnRecord.created_at))
+                    .map((returnRecord) => {
+                        const returnedValue = getReturnValue(item, returnRecord)
+                        const grossValue = getTransactionGrossValue(transaction)
+                        const beneficiary = [
+                            transaction.beneficiaries?.first_name,
+                            transaction.beneficiaries?.middle_name,
+                            transaction.beneficiaries?.last_name,
+                            transaction.beneficiaries?.suffix
+                        ].filter(Boolean).join(' ')
+                        return {
+                            id: `RET-${returnRecord.return_id}`,
+                            transactionId: transaction.distribution_transaction_id,
+                            date: returnRecord.created_at,
+                            beneficiary,
+                            medicine: item.medicine_name,
+                            category: item.medicine?.category || 'Uncategorized',
+                            quantity: Number(returnRecord.quantity || 0),
+                            condition: returnRecord.medicine_condition || '—',
+                            processedBy: returnRecord.verified_by || '—',
+                            status: transaction.voided_at ? 'Voided'
+                                : transaction.returned_at ? 'Returned' : 'Partially returned'
+                        }
+                    })
+            )
+        )
     } else if (selectedReport.value === 'Beneficiary') {
         rows = reportData.value.beneficiaries.filter((beneficiary) => inDateRange(beneficiary.registration_date || beneficiary.created_at))
             .map((beneficiary) => ({
@@ -161,8 +226,30 @@ const reportRows = computed(() => {
     }
 
     const query = searchQuery.value.trim().toLowerCase()
-    return rows.filter((row) => !query || Object.values(row)
+    return rows.filter((row) => !query || reportColumns.value
+        .map(([key]) => row[key])
         .some((value) => String(value ?? '').toLowerCase().includes(query)))
+})
+const returnSummary = computed(() => {
+    if (selectedReport.value !== 'Return') return null
+
+    const transactions = new Map()
+    let returnedQuantity = 0
+    let returnedValue = 0
+    for (const row of reportRows.value) {
+        transactions.set(row.transactionId, row._grossValue)
+        returnedQuantity += row.quantity
+        returnedValue += row._returnedValue
+    }
+
+    const grossValue = [...transactions.values()].reduce((total, value) => total + value, 0)
+    return {
+        returnedItems: reportRows.value.length,
+        returnedQuantity,
+        returnedValue,
+        grossValue,
+        netValue: grossValue - returnedValue
+    }
 })
 const reportColumns = computed(() => {
     const columns = {
@@ -172,8 +259,7 @@ const reportColumns = computed(() => {
         Beneficiary: [['id', 'Beneficiary ID'], ['name', 'Name'], ['type', 'Type'], ['barangay', 'Barangay'], ['eligibility', 'Eligibility'], ['status', 'Status'], ['registered', 'Registered']],
         Supplier: [['supplier', 'Supplier'], ['medicineCount', 'No. of Medicines'], ['stock', 'Total Stock']],
         'Audit Trail': [['id', 'Reference'], ['date', 'Date & Time'], ['activity', 'Activity'], ['user', 'User account'], ['details', 'Details']],
-        Return: [['id', 'Transaction'], ['date', 'Date & Time'], ['beneficiary', 'Beneficiary'], ['items', 'Medicines'], ['quantity', 'Quantity'], ['purpose', 'Purpose'], ['status', 'Status']]
-    }
+        Return: [ ['id', 'Return #'], ['transactionId', 'Transaction #'], ['date', 'Return Date & Time'], ['beneficiary', 'Beneficiary'], ['medicine', 'Medicine'], ['category', 'Category'], ['quantity', 'Returned Quantity'], ['condition', 'Condition'], ['processedBy', 'Processed By'], ['status', 'Status'] ]    }
     return columns[selectedReport.value]
 })
 
