@@ -16,7 +16,7 @@ import botikaLogo from '../../assets/BotikaBLUE-CcOSGtx9.png'
                         </router-link>
                     </div>
                     <p class="text-md dark:text-gray-500 text-white/70 leading-relaxed">
-                        A Medicine Management System with Inventory Forecasting for Botika ng Bayan in Barangay
+                        A Medicine Management System for Botika ng Bayan in Barangay
                         Calumpang, Binangonan, Rizal.
                     </p>
                 </div>
@@ -47,8 +47,8 @@ import botikaLogo from '../../assets/BotikaBLUE-CcOSGtx9.png'
                         System Features
                     </h3>
                     <ul class="space-y-2.5 text-sm text-white/70">
-                        <li><router-link to="/#services" class="hover:text-blue-700 transition-colors">Inventory
-                                Forecasting</router-link></li>
+                        <li><router-link to="/#services" class="hover:text-blue-700 transition-colors">Alerts & 
+                                Analytics</router-link></li>
                         <li><router-link to="/#services" class="hover:text-blue-700 transition-colors">Batch &amp;
                                 Expiration Tracking</router-link></li>
                         <li><router-link to="/#services" class="hover:text-blue-700 transition-colors">Medicine
@@ -71,11 +71,11 @@ import botikaLogo from '../../assets/BotikaBLUE-CcOSGtx9.png'
                             Binangonan, Rizal
                         </p>
                         <p class=" text-sm">
-                            Municipal Rural Health Unit (RHU) Managed
+                            Municipal Health Office Managed
                         </p>
                         <a href="mailto:support@rhubotechka.local"
                             class="text-md text-blue-700 hover:text-blue-900 font-medium transition-colors inline-block pt-1">
-                            support@rhubotechka.local
+                            support@botechka.local
                         </a>
                     </div>
                 </div>
@@ -84,7 +84,7 @@ import botikaLogo from '../../assets/BotikaBLUE-CcOSGtx9.png'
             <!-- Bottom Copyright -->
             <div
                 class="mt-12 pt-6 dark:border-t dark:border-slate-800/10 border-t border-gray-50/10 flex flex-col sm:flex-row justify-between items-left gap-4 text-xs text-white/70">
-                <p>&copy; 2026 RHU-BoTechKa. All rights reserved.</p>
+                <p>&copy; 2026 BoTechKa. All rights reserved.</p>
                 <p class="font-medium rounded-full">
                     Developed for Brgy. Calumpang, Binangonan, Rizal Capstone Project
                 </p>
