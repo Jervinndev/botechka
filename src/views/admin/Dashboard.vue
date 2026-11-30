@@ -1,6 +1,7 @@
 <script setup>
 import { ShieldCheck, ChevronsRight, AlignVerticalSpaceAround, TriangleAlert, BookPlus } from '@lucide/vue'
 import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
 import gsap from 'gsap'
 import {
     Chart as ChartJS,
@@ -24,6 +25,7 @@ import { useDark } from '../../composable/useDark.js'
 
 ChartJS.register(Title, Tooltip, Legend, BarElement, LineElement, PointElement, CategoryScale, LinearScale, ArcElement)
 
+const router = useRouter()
 const { isDark } = useDark()
 const loading = ref(true)
 const dashboardRoot = ref(null)
@@ -517,7 +519,7 @@ onBeforeUnmount(() => {
                             </p>
                         </div>
                     </div>
-                    <button
+                    <button type="button" @click="router.push({ name: 'inventory', query: { filter: 'expiring' } })"
                         class="w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-xl transition text-sm shadow-sm">
                         View Expiring Items
                     </button>
