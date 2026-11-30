@@ -1,5 +1,8 @@
 <script setup>
 import { Palette } from '@lucide/vue'
+import { useDark } from '../../composable/useDark';
+
+const { theme, setTheme } = useDark()
 </script>
 
 <template>

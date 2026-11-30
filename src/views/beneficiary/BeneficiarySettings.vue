@@ -2,8 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { Moon, Palette, Sun, LaptopMinimal } from '@lucide/vue'
 import { getMyProfile } from '../../services/Authservices'
+import { useDark } from '../../composable/useDark'
 
 const profile = ref(null)
+const { theme, setTheme } = useDark()
 
 const themeOptions = [
     { value: 'light', label: 'Light', description: 'Use a bright appearance.', Icon: Sun },
