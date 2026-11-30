@@ -40,16 +40,22 @@ async function fetchMedicines() {
 
     try {
         const data = await getMedicines()
-        medicines.value = data.map((medicine) => ({
-            id: medicine.id,
-            medicineId: medicine.medicine_id,
-            name: medicine.medicine_name,
-            image_url: medicine.image_url,
-            category: medicine.category || '',
-            strength: [medicine.dosage, medicine.unit].filter(Boolean).join(' '),
-            unit: medicine.unit || 'units',
-            stock: Math.max(0, Number(medicine.quantity) || 0)
-        }))
+        medicines.value = data.map((medicine) => {
+            const quantity = Math.max(0, Number(medicine.quantity) || 0)
+
+            return {
+                id: medicine.id,
+                medicineId: medicine.medicine_id,
+                name: medicine.medicine_name,
+                image_url: medicine.image_url,
+                category: medicine.category || '',
+                strength: [medicine.dosage, medicine.unit].filter(Boolean).join(' '),
+                unit: medicine.unit || 'units',
+                quantity,
+                price: Number(medicine.price),
+                stock: quantity
+            }
+        })
     } catch (error) {
         console.error('Error fetching medicines for selection:', error)
         medicines.value = []
@@ -180,7 +186,7 @@ function addSelectedMedicines() {
 
                 <!-- Medicine Table -->
                 <div class="min-h-0 flex-1 overflow-auto px-5 pb-5 pt-5 sm:px-8">
-                    <table class="w-full min-w-[760px] border-collapse bg-white text-left">
+                    <table class="w-full min-w-[880px] border-collapse bg-white text-left">
                         <thead class="sticky top-0 z-10 bg-blue-700 text-white">
                             <tr class="text-left text-sm font-semibold">
                                 <th class="w-10 rounded-tl-lg px-3 py-3">
@@ -192,7 +198,8 @@ function addSelectedMedicines() {
                                 <th class="px-3 py-3">Medicine</th>
                                 <th class="px-3 py-3">Category</th>
                                 <th class="px-3 py-3">Strength / Form</th>
-                                <th class="rounded-tr-lg px-3 py-3">Stock Level</th>
+                                <th class="px-3 py-3">Quantity</th>
+                                <th class="rounded-tr-lg px-3 py-3">Price</th>
                             </tr>
                         </thead>
 
@@ -223,11 +230,14 @@ function addSelectedMedicines() {
                                 <td class="px-3 py-3 text-sm text-slate-700">{{ medicine.strength }}</td>
                                 <td class="px-3 py-3 text-sm font-semibold"
                                     :class="medicine.stock === 0 ? 'text-red-500' : 'text-slate-800'">
-                                    {{ medicine.stock }} {{ medicine.unit }}
+                                    {{ medicine.quantity }}
+                                </td>
+                                <td class="px-3 py-3 text-sm text-slate-700">
+                                    {{ Number.isFinite(medicine.price) ? `₱${medicine.price.toFixed(2)}` : 'N/A' }}
                                 </td>
                             </tr>
                             <tr v-if="isLoading || errorMessage || filteredMedicines.length === 0">
-                                <td colspan="6" class="px-3 py-10 text-center text-sm text-slate-500">
+                                <td colspan="7" class="px-3 py-10 text-center text-sm text-slate-500">
                                     {{ errorMessage || (isLoading ? 'Loading medicines...' : 'No medicines found.') }}
                                 </td>
                             </tr>
