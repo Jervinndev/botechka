@@ -396,6 +396,23 @@ function removeMedicine(medicineId) {
     selectedMedicines.value = selectedMedicines.value.filter((medicine) => medicine.id !== medicineId)
 }
 
+function clearDistributionForm() {
+    selectedBeneficiaryId.value = ''
+    beneficiaryQuery.value = ''
+    isBeneficiarySearchFocused.value = false
+    selectedPurposeId.value = ''
+    activeMedicineRequest.value = null
+    selectedMedicines.value = []
+    alertMessage.value = ''
+    successMessage.value = ''
+
+    if (route.query.requestId) {
+        const query = { ...route.query }
+        delete query.requestId
+        router.replace({ query })
+    }
+}
+
 async function prepareDispense() {
     alertMessage.value = ''
     successMessage.value = ''
@@ -656,7 +673,7 @@ watch(() => route.query.requestId, (requestId) => {
                         <p v-if="successMessage" role="status" class="mr-auto text-sm text-green-700">
                             {{ successMessage }}
                         </p>
-                        <button type="button" @click="selectedMedicines = []; activeMedicineRequest = null"
+                        <button type="button" @click="clearDistributionForm"
                             class="rounded-md border border-gray-200 px-4 py-2 text-sm text-gray-600 transition hover:bg-gray-50">
                             Clear
                         </button>
