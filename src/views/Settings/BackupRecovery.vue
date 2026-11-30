@@ -290,7 +290,7 @@ onMounted(() => {
                 <div>
                     <h2 class="font-semibold">Backup contents and recovery</h2>
                     <p class="text-xs text-slate-500">
-                        Includes inventory batches, suppliers, beneficiaries, annual benefit usage, requests, distributions, returns, and audit history. Does not include Auth credentials or uploaded prescription/image files.
+                        Includes inventory batches, suppliers, beneficiaries, annual benefit usage, requests, dispensing records, returns, and audit history. Does not include Auth credentials or uploaded prescription/image files.
                     </p>
                 </div>
                 <span class="flex items-center gap-1.5 text-xs font-medium text-blue-600">

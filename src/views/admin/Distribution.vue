@@ -214,10 +214,10 @@ async function confirmVoidTransaction() {
         await fetchTransactions()
         isVoidConfirmOpen.value = false
         transactionToVoid.value = null
-        successMessage.value = 'Distribution voided and medicines restored to inventory.'
+        successMessage.value = 'Dispensing record voided and medicines restored to inventory.'
     } catch (error) {
         console.error('Error voiding distribution:', error)
-        voidError.value = error.message || 'Unable to void this distribution. Please try again.'
+        voidError.value = error.message || 'Unable to void this dispensing record. Please try again.'
     } finally {
         isVoiding.value = false
     }
@@ -353,7 +353,7 @@ async function fetchTransactions() {
         transactions.value = await getDistributionTransactions()
     } catch (error) {
         console.error('Error fetching distribution transactions:', error)
-        transactionsError.value = error.message || 'Unable to load distribution history.'
+        transactionsError.value = error.message || 'Unable to load dispensing history.'
     } finally {
         isLoadingTransactions.value = false
     }
@@ -497,7 +497,7 @@ function handlePurposeSaved(purpose) {
 onMounted(() => {
     fetchFormOptions().then(() => loadRequestForDispensing(route.query.requestId)).catch((error) => {
         console.error('Error preparing distribution form:', error)
-        optionsError.value = error.message || 'Unable to load distribution form.'
+        optionsError.value = error.message || 'Unable to load dispensing form.'
     })
 
     fetchTransactions()
@@ -513,8 +513,8 @@ watch(() => route.query.requestId, (requestId) => {
         <!-- HEADER -->
         <div class="flex justify-between items-center gap-4">
             <div>
-                <h1 class="font-inter font-bold text-[#404040] text-lg">Distribution</h1>
-                <p class="text-sm text-[#808080]">Manage your distribution channels and logistics</p>
+                <h1 class="font-inter font-bold text-[#404040] text-lg">Dispensing</h1>
+                <p class="text-sm text-[#808080]">Manage medicine dispensing and records</p>
             </div>
 
             <AdminTopActions />
@@ -523,7 +523,7 @@ watch(() => route.query.requestId, (requestId) => {
             <div class="w-full grid 2xl:grid-cols-2 grid-cols-1 gap-4 min-w-0">
                 <div class="bg-white p-4 w-full rounded-lg border border-gray-100">
                     <div>
-                        <h1 class="font-bold text-xl text-gray-800">New Distribution</h1>
+                        <h1 class="font-bold text-xl text-gray-800">New Dispensing</h1>
                         <p class="text-sm text-gray-400 mt-1">Record medicine given to a beneficiary</p>
                     </div>
                     <div class="mt-4 p-4 border border-black/10 rounded-xl">
@@ -691,7 +691,7 @@ watch(() => route.query.requestId, (requestId) => {
                         </div>
                         <div>
                             <h1 class="font-bold text-lg text-gray-800">Dispense Summary</h1>
-                            <p class="text-xs text-gray-400 mt-0.5">Distribution details</p>
+                            <p class="text-xs text-gray-400 mt-0.5">Dispensing details</p>
                         </div>
                     </div>
                     <div class="mt-4 border border-black/10 rounded-xl p-4">
@@ -736,7 +736,7 @@ watch(() => route.query.requestId, (requestId) => {
                 <div class="grid gap-3">
                     <div class="w-full flex flex-col sm:flex-row sm:justify-between gap-3">
                         <div class="relative w-full sm:max-w-[300px]">
-                            <input v-model="transactionSearchQuery" type="search" placeholder="Search distributions..."
+                            <input v-model="transactionSearchQuery" type="search" placeholder="Search dispensing records..."
                                 class="p-2 bg-gray-100 w-full rounded-md" />
                         </div>
                     </div>
@@ -786,7 +786,7 @@ watch(() => route.query.requestId, (requestId) => {
                             </tr>
                             <tr v-else-if="filteredTransactions.length === 0">
                                 <td colspan="8" class="px-4 py-8 text-center text-sm text-gray-500">
-                                    No distributions match the selected filters.
+                                    No dispensing records match the selected filters.
                                 </td>
                             </tr>
                             <template v-for="transaction in paginatedTransactions"
@@ -837,14 +837,14 @@ watch(() => route.query.requestId, (requestId) => {
                                                 <Eye :size="16" />
                                             </button>
                                             <button type="button"
-                                                :title="transaction.returned_at || transaction.voided_at ? 'Already reconciled' : 'Return this distribution'"
+                                                :title="transaction.returned_at || transaction.voided_at ? 'Already reconciled' : 'Return medicines from this dispensing record'"
                                                 :disabled="Boolean(transaction.returned_at || transaction.voided_at)"
                                                 @click="askReturnTransaction(transaction)"
                                                 class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 text-gray-500 transition hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40">
                                                 <RotateCcw :size="15" />
                                             </button>
                                             <button type="button"
-                                                :title="transaction.returned_at || transaction.voided_at || hasRecordedReturns(transaction) ? 'Returns already recorded' : 'Void this distribution'"
+                                                :title="transaction.returned_at || transaction.voided_at || hasRecordedReturns(transaction) ? 'Returns already recorded' : 'Void this dispensing record'"
                                                 :disabled="Boolean(transaction.returned_at || transaction.voided_at || hasRecordedReturns(transaction))"
                                                 @click="askVoidTransaction(transaction)"
                                                 class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 text-gray-500 transition hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40">
@@ -891,7 +891,7 @@ watch(() => route.query.requestId, (requestId) => {
                     </table>
                 </div>
                 <TablePagination v-model="transactionPage" :total-items="filteredTransactions.length"
-                    item-label="distributions" aria-label="Distribution history pagination" />
+                    item-label="dispensing records" aria-label="Dispensing history pagination" />
             </div>
         </div>
     </section>
@@ -912,7 +912,7 @@ watch(() => route.query.requestId, (requestId) => {
                 class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <h2 id="distribution-view-title" class="text-lg font-bold text-gray-800">Distribution Details
+                        <h2 id="distribution-view-title" class="text-lg font-bold text-gray-800">Dispensing Details
                         </h2>
                         <p class="mt-1 text-sm text-gray-500">
                             DIST-{{ String(viewedTransaction.distribution_transaction_id).padStart(4, '0') }}
@@ -972,9 +972,9 @@ watch(() => route.query.requestId, (requestId) => {
             class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
             <div role="alertdialog" aria-modal="true" aria-labelledby="void-distribution-title"
                 class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-                <h2 id="void-distribution-title" class="text-lg font-bold text-red-700">Void Distribution</h2>
+                <h2 id="void-distribution-title" class="text-lg font-bold text-red-700">Void Dispensing Record</h2>
                 <p class="mt-2 text-sm text-gray-600">
-                    Are you sure you want to void this distribution? The dispensed medicines will be restored to inventory.
+                    Are you sure you want to void this dispensing record? The dispensed medicines will be restored to inventory.
                 </p>
                 <div class="mt-4 rounded-lg bg-gray-50 p-3 text-sm text-gray-600">
                     <p class="font-medium text-gray-800">

@@ -131,8 +131,8 @@ async function loadNotifications() {
             alerts.push(makeNotification(
                 'Distributions',
                 transaction.distribution_transaction_id,
-                'Distribution recorded',
-                `A medicine distribution was recorded for ${transaction.purpose}.`,
+                'Dispensing recorded',
+                `A dispensing record was created for ${transaction.purpose}.`,
                 transaction.distribution_date,
                 '/distribution',
                 'distribution'
@@ -220,7 +220,7 @@ onMounted(() => {
                         ? 'border-[#2638ff] text-gray-800'
                         : 'border-transparent text-gray-500 hover:text-blue-600'"
                     class="shrink-0 border-b-2 py-4 text-sm font-medium transition">
-                    {{ filter }}
+                    {{ filter === 'Distributions' ? 'Dispensing' : filter }}
                     <span v-if="filter === 'All'" class="ml-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-500">
                         {{ notifications.length }}
                     </span>
@@ -278,7 +278,7 @@ onMounted(() => {
                     <label v-for="preference in [
                         { key: 'inventory', label: 'Inventory and expiry alerts' },
                         { key: 'requests', label: 'Beneficiary medicine requests' },
-                        { key: 'distributions', label: 'Distribution activity' }
+                        { key: 'distributions', label: 'Dispensing activity' }
                     ]" :key="preference.key" class="flex items-center justify-between rounded-lg border border-gray-100 p-3 text-sm text-gray-700">
                         {{ preference.label }}
                         <input v-model="notificationPreferences[preference.key]" type="checkbox" class="h-4 w-4 accent-blue-700">

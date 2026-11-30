@@ -74,7 +74,7 @@ const operationItems = [
         Icon: Package
     },
     {
-        label: 'Distribution',
+        label: 'Dispensing',
         to: { name: 'distribution' },
         Icon: Truck
     },
@@ -102,7 +102,7 @@ const personnelItems = [
         Icon: Package
     },
     {
-        label: 'Distribution',
+        label: 'Dispensing',
         to: { name: 'distribution' },
         Icon: Truck
     },

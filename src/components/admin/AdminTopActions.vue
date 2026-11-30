@@ -131,8 +131,8 @@ async function loadNotifications() {
         for (const distribution of distributionsResult.data || []) {
             items.push({
                 id: `Distributions-${distribution.distribution_transaction_id}`,
-                title: 'Distribution recorded',
-                description: `A medicine distribution was recorded for ${distribution.purpose}.`,
+                title: 'Dispensing recorded',
+                description: `A dispensing record was created for ${distribution.purpose}.`,
                 date: distribution.distribution_date,
                 href: '/distribution'
             })
