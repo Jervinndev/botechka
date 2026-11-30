@@ -16,7 +16,6 @@ import Addnewpurpose from '../../components/modals/Addnewpurpose.vue'
 import AddNewBeneficiary from '../../components/modals/AddNewBeneficiary.vue';
 import { getBeneficiaries } from '../../services/Beneficiaries'
 import { getDispensableMedicineRequests } from '../../services/MedicineRequests'
-import { getMyProfile } from '../../services/Authservices'
 import {
     dispenseDistribution,
     getDistributionPurposes,
@@ -38,7 +37,6 @@ const IsmodalOpen = ref(false)
 const Isaddpurposeopen = ref(false)
 const IsbeneficiaryOpen = ref(false)
 const selectedMedicines = ref([])
-const dispenserProfile = ref(null)
 const beneficiaries = ref([])
 const dispensableRequests = ref([])
 const purposes = ref([])
@@ -76,15 +74,6 @@ const isVoidConfirmOpen = ref(false)
 const isVoiding = ref(false)
 const voidError = ref('')
 const totalMedicineQuantity = computed(() => selectedMedicines.value.reduce((total, medicine) => total + medicine.quantity, 0))
-const totalMedicineValue = computed(() => selectedMedicines.value.reduce(
-    (total, medicine) => total + Number(medicine.price || 0) * Number(medicine.quantity || 0), 0
-))
-const dispenserName = computed(() => [
-    dispenserProfile.value?.fname,
-    dispenserProfile.value?.mname,
-    dispenserProfile.value?.lname
-].filter((name) => name?.trim()).join(' ') || 'Unknown User')
-const dispenserRole = computed(() => dispenserProfile.value?.role?.replaceAll('_', ' ') || 'N/A')
 const selectedBeneficiary = computed(() => beneficiaries.value.find(
     (beneficiary) => beneficiary.beneficiary_id === selectedBeneficiaryId.value
 ))
@@ -339,7 +328,6 @@ async function loadRequestForDispensing(requestId) {
                 category: medicine.category || '',
                 strength: [medicine.dosage, medicine.unit].filter(Boolean).join(' '),
                 unit: medicine.unit || 'units',
-                price: Number(item.unit_price ?? medicine.price) || 0,
                 stock,
                 quantity: Number(item.quantity)
             }
@@ -355,16 +343,6 @@ async function loadRequestForDispensing(requestId) {
         console.error('Unable to load approved request medicines:', error)
         optionsError.value = error.message || 'Unable to load approved request medicines.'
     }
-}
-
-async function fetchDispenserProfile() {
-    const result = await getMyProfile()
-    if (!result.success) {
-        console.error('Unable to load dispensing staff profile:', result.error)
-        return
-    }
-
-    dispenserProfile.value = result.data
 }
 
 async function fetchTransactions() {
@@ -475,10 +453,7 @@ async function confirmDispense() {
             distributionDate: new Date().toISOString(),
             purpose: selectedPurpose.value.purpose_name,
             items: selectedMedicines.value,
-            medicineRequestId: activeMedicineRequest.value?.request_id || null,
-            dispenserId: dispenserProfile.value?.id || null,
-            dispenserName: dispenserProfile.value ? dispenserName.value : null,
-            dispenserRole: dispenserProfile.value ? dispenserRole.value : null
+            medicineRequestId: activeMedicineRequest.value?.request_id || null
         })
 
         isConfirmDispenseOpen.value = false
@@ -520,7 +495,6 @@ function handlePurposeSaved(purpose) {
 }
 
 onMounted(() => {
-    fetchDispenserProfile()
     fetchFormOptions().then(() => loadRequestForDispensing(route.query.requestId)).catch((error) => {
         console.error('Error preparing distribution form:', error)
         optionsError.value = error.message || 'Unable to load dispensing form.'
@@ -643,8 +617,8 @@ watch(() => route.query.requestId, (requestId) => {
                                     <tr>
                                         <th class="px-3 py-2">Image</th>
                                         <th class="px-3 py-2">Medicine</th>
+                                        <th class="px-3 py-2">Stock</th>
                                         <th class="px-3 py-2">Quantity</th>
-                                        <th class="px-3 py-2">Price</th>
                                         <th class="px-3 py-2 text-center">Action</th>
                                     </tr>
                                 </thead>
@@ -661,6 +635,7 @@ watch(() => route.query.requestId, (requestId) => {
                                             <p class="font-medium">{{ medicine.name }}</p>
                                             <p class="text-xs text-gray-400">{{ medicine.strength }}</p>
                                         </td>
+                                        <td class="px-3 py-2">{{ medicine.stock }} {{ medicine.unit }}</td>
                                         <td class="px-3 py-2">
                                             <div class="flex items-center gap-2">
                                                 <button type="button" :aria-label="`Decrease ${medicine.name} quantity`"
@@ -681,9 +656,6 @@ watch(() => route.query.requestId, (requestId) => {
                                                     <Plus :size="14" />
                                                 </button>
                                             </div>
-                                        </td>
-                                        <td class="px-3 py-2 whitespace-nowrap">
-                                            ₱{{ Number(medicine.price || 0).toFixed(2) }}
                                         </td>
                                         <td class="px-3 py-2 text-center">
                                             <button type="button" :aria-label="`Remove ${medicine.name}`"
@@ -723,20 +695,6 @@ watch(() => route.query.requestId, (requestId) => {
                         </div>
                     </div>
                     <div class="mt-4 border border-black/10 rounded-xl p-4">
-                        <div class="grid grid-cols-3 gap-3 border-b border-gray-100 pb-3">
-                            <div>
-                                <p class="text-xs text-gray-500">Medicine Items</p>
-                                <p class="mt-1 text-lg font-semibold text-gray-800">{{ selectedMedicines.length }}</p>
-                            </div>
-                            <div>
-                                <p class="text-xs text-gray-500">Total Quantity</p>
-                                <p class="mt-1 text-lg font-semibold text-blue-700">{{ totalMedicineQuantity }}</p>
-                            </div>
-                            <div>
-                                <p class="text-xs text-gray-500">Total Value Received</p>
-                                <p class="mt-1 text-lg font-semibold text-emerald-700">₱{{ totalMedicineValue.toFixed(2) }}</p>
-                            </div>
-                        </div>
                         <div class="flex justify-between items-center py-2">
                             <span class="text-sm text-gray-500">Beneficiary</span>
                             <span class="text-sm font-medium text-gray-700">{{ selectedBeneficiary ?
@@ -745,6 +703,14 @@ watch(() => route.query.requestId, (requestId) => {
                         <div class="flex justify-between items-center py-2 border-t border-gray-100">
                             <span class="text-sm text-gray-500">Purpose</span>
                             <span class="text-sm font-medium text-gray-700">{{ selectedPurpose?.purpose_name || 'Not selected' }}</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-t border-gray-100">
+                            <span class="text-sm text-gray-500">Medicine Items</span>
+                            <span class="text-sm font-medium text-gray-700">{{ selectedMedicines.length }}</span>
+                        </div>
+                        <div class="flex justify-between items-center py-2 border-t border-gray-100">
+                            <span class="text-sm text-gray-500">Total Quantity</span>
+                            <span class="text-sm font-semibold text-blue-700">{{ totalMedicineQuantity }}</span>
                         </div>
                         <div v-if="selectedMedicines.length" class="mt-2 border-t border-gray-100 pt-3">
                             <h2 class="mb-2 text-sm font-medium text-gray-700">Selected Medicines</h2>
@@ -760,19 +726,7 @@ watch(() => route.query.requestId, (requestId) => {
                                     <p class="truncate text-sm font-medium text-gray-700">{{ medicine.name }}</p>
                                     <p class="text-xs text-gray-500">{{ medicine.quantity }} {{ medicine.unit }}</p>
                                 </div>
-                                <p class="whitespace-nowrap text-sm font-medium text-gray-700">
-                                    ₱{{ (Number(medicine.price || 0) * Number(medicine.quantity || 0)).toFixed(2) }}
-                                </p>
                             </div>
-                        </div>
-                        <div class="mt-4 flex items-center gap-3 border-t border-gray-100 pt-4">
-                            <div class="min-w-0">
-                                <p class="text-xs font-medium text-gray-500">Dispensed By</p>
-                                <p class="mt-0.5 truncate text-sm font-semibold text-gray-800">{{ dispenserName }}</p>
-                            </div>
-                            <span class="ml-auto shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium capitalize text-blue-700">
-                                {{ dispenserRole }}
-                            </span>
                         </div>
                     </div>
                 </div>
