@@ -240,6 +240,12 @@ const inventoryFilters = [
     { id: 'out', label: 'Out of Stock' }
 ]
 
+watch(() => route.query.filter, filter => {
+    selectedInventoryFilter.value = inventoryFilters.some(option => option.id === filter)
+        ? filter
+        : 'all'
+}, { immediate: true })
+
 const searchfilter = computed(() => matchingMedicines.value.filter(medicine => {
     if (selectedInventoryFilter.value === 'expiring') return isExpiringSoon(medicine)
     if (selectedInventoryFilter.value === 'low') return isLowStock(medicine)
