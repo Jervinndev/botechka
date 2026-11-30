@@ -28,7 +28,7 @@ const forWhom = [
     },
     {
         title: 'PHARMACIST & STAFF',
-        description: 'The frontline personnel managing daily inventory, distribution, and record-keeping.',
+        description: 'The frontline personnel managing daily inventory, medicine dispensing, and record-keeping.',
         icon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>`,
         rotation: 'rotate-4'
     },
@@ -72,8 +72,8 @@ const faqs = ref([
 
 const features = ref([
     {
-        title: 'Free Medicine Distribution',
-        description: 'Recorded distribution to qualified beneficiaries — always free of charge.',
+        title: 'Free Medicine Dispensing',
+        description: 'Medicine dispensing is recorded for qualified beneficiaries — always free of charge.',
         icon: Pill
     },
     {
@@ -99,7 +99,7 @@ const features = ref([
     },
     {
         title: 'Reports',
-        description: 'Generates detailed inventory, distribution, expiration, and operational reports.',
+        description: 'Generates detailed inventory, dispensing, expiration, and operational reports.',
         icon: MessageSquare
 
     }
@@ -115,7 +115,7 @@ const benepisyaryoSteps = ref([
     {
         num: '02',
         title: 'Receive',
-        desc: 'Receive the available medicine. Staff will follow FEFO (first expiry, first out) and record the distribution.'
+        desc: 'Receive the available medicine. Staff will follow FEFO (first expiry, first out) and record each dispense.'
     },
     {
         num: '03',
@@ -190,7 +190,7 @@ const avatars = [
                     </h1>
 
                     <p class="text-gray-700 leading-7 font-poppins 2xl:text-lg text-md ">
-                        BoTechka simplifies medicine inventory management and distribution for Botika ng Bayan in
+                        BoTechka simplifies medicine inventory management and dispensing for Botika ng Bayan in
                         Binangonan, Rizal.
                     </p>
 
@@ -294,7 +294,7 @@ const avatars = [
                     Serving the <span class="text-blue-700">health of our community</span>
                 </h2>
                 <p class="2xl:text-lg text-md font-poppins text-gray-700 leading-relaxed">
-                    Botechka is a comprehensive system for inventory management, distribution monitoring, and
+                    Botechka is a comprehensive system for inventory management, dispensing records, and
                     analytics. It helps Botika ng Bayan in Binangonan, Rizal maintain a dependable medicine supply
                     for the community.
                 </p>
@@ -335,7 +335,7 @@ const avatars = [
                         <p class="font-inter text-sm font-semibold uppercase tracking-[0.18em] text-blue-200">Guidelines
                         </p>
                         <h2 class="mt-2 font-outfit text-3xl font-bold leading-tight text-white sm:text-4xl">
-                            Medicine distribution guidelines
+                            Medicine dispensing guidelines
                         </h2>
                         <p class="mt-3 font-inter leading-relaxed text-blue-50">
                             Prepare the required information and speak with staff to help make your visit smooth and
@@ -379,7 +379,7 @@ const avatars = [
                         </div>
                         <h3 class="font-outfit text-lg font-semibold text-gray-900">Check medicine availability</h3>
                         <p class="mt-2 font-poppins text-md leading-relaxed text-gray-700">
-                            Staff will confirm the medicine and available stock before processing distribution.
+                            Staff will confirm the medicine and available stock before dispensing it.
                         </p>
                     </article>
 
@@ -388,7 +388,7 @@ const avatars = [
                             class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700/10 text-blue-700">
                             <ShieldCheck class="h-5 w-5" />
                         </div>
-                        <h3 class="font-outfit text-lg font-semibold text-gray-900">Record the distribution</h3>
+                        <h3 class="font-outfit text-lg font-semibold text-gray-900">Record medicine dispensing</h3>
                         <p class="mt-2 font-poppins text-md leading-relaxed text-gray-700">
                             Staff will record distributed medicine to keep inventory records accurate.
                         </p>
@@ -437,7 +437,7 @@ const avatars = [
                         <p class="text-blue-600 font-extrabold text-xl mb-1">03</p>
                         <p class="font-semibold text-gray-900 mb-1">Record</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Your medicine distribution and beneficiary records are documented and updated.
+                            Your medicine dispensing and beneficiary records are documented and updated.
                         </p>
                     </div>
 
@@ -445,7 +445,7 @@ const avatars = [
                         <p class="text-blue-600 font-extrabold text-xl mb-1">04</p>
                         <p class="font-semibold text-gray-900 mb-1">Monitor</p>
                         <p class="text-gray-500 text-sm leading-relaxed">
-                            Medicine stocks, distribution records, and availability are monitored through the system.
+                            Medicine stocks, dispensing records, and availability are monitored through the system.
                         </p>
                     </div>
 

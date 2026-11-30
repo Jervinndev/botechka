@@ -209,7 +209,7 @@ onMounted(() => {
         <header class="mb-4 flex items-center justify-between">
             <div>
                 <h1 class="font-inter text-lg font-bold text-[#404040]">Reports</h1>
-                <p class="text-sm text-[#808080]">Overview of inventory, distribution, and beneficiary records</p>
+                <p class="text-sm text-[#808080]">Overview of inventory, dispensing, and beneficiary records</p>
             </div>
             <AdminTopActions />
         </header>

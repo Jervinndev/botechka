@@ -226,8 +226,8 @@ onBeforeUnmount(() => {
     <div data-dashboard-section class="mt-6 font-inter text-gray-800 bg-white p-4 rounded-lg">
         <div class="flex items-center gap-3 mb-4">
             <div>
-                <h1 class="2xl:text-xl text-md font-bold text-black/80 tracking-tight">Medicine Release History</h1>
-                <p class="text-xs text-gray-400 mt-0.5">Your completed distributions</p>
+                <h1 class="2xl:text-xl text-md font-bold text-black/80 tracking-tight">Medicine Dispensing History</h1>
+                <p class="text-xs text-gray-400 mt-0.5">Records of medicines dispensed to you</p>
             </div>
         </div>
 

@@ -35,11 +35,11 @@ const faq = [
     },
     {
         question: 'Sino ang maaaring gumamit ng sistema?',
-        answer: 'Ang BoTechka ay para sa mga admin at staff ng Botika ng Bayan na namamahala ng inventory, distribution, at reports. Kailangan ng isang authorized account para makapag-log in sa dashboard.'
+        answer: 'Ang BoTechka ay para sa mga admin at staff ng Botika ng Bayan na namamahala ng inventory, dispensing, at reports. Kailangan ng isang authorized account para makapag-log in sa dashboard.'
     },
     {
         question: 'Paano gumagana ang inventory forecasting?',
-        answer: 'Sinusuri ng sistema ang distribution history para tantiyahin kung aling mga gamot ang mabilis o mabagal maubos, para makapaghanda nang maaga ang Botika ng Bayan staff sa mga restock request.'
+        answer: 'Sinusuri ng sistema ang kasaysayan ng dispensing para tantiyahin kung aling mga gamot ang mabilis o mabagal maubos, para makapaghanda nang maaga ang Botika ng Bayan staff sa mga restock request.'
     },
     {
         question: 'May bayad ba ang paggamit ng BoTechka?',
@@ -66,7 +66,7 @@ const faq = [
                     </h1>
                     <p class="mt-5 max-w-xl font-inter text-base leading-relaxed text-gray-600 sm:text-lg">
                         Ang BoTechka ay isang comprehensive na sistema para sa inventory management,
-                        distribution monitoring, at inventory forecasting — tinutulungan ang Botika ng
+                        monitoring ng dispensing, at inventory forecasting — tinutulungan ang Botika ng
                         Bayan sa Binangonan, Rizal na mapanatili ang sapat na suplay ng gamot para sa
                         komunidad.
                     </p>

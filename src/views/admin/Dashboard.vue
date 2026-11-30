@@ -113,7 +113,7 @@ async function fetchDashboardData() {
         console.error('Error fetching dashboard data:', error)
         distributionTransactions.value = []
         totalDistributionCount.value = 0
-        distributionError.value = 'Unable to load distribution statistics.'
+        distributionError.value = 'Unable to load dispensing statistics.'
         updateDistributionCharts()
     }
 }
@@ -207,7 +207,7 @@ function updateDistributionCharts() {
     lineChartData.value = {
         labels: periods.map(({ label }) => label),
         datasets: [{
-            label: 'Total Distribution',
+            label: 'Total Dispensing Records',
             backgroundColor: '#2563eb',
             borderColor: '#2563eb',
             borderWidth: 2,
@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
                     <div class="p-2 bg-blue-100/70 rounded-lg">
                         <AlignVerticalSpaceAround size="22" class="text-blue-700" />
                     </div>
-                    <p class="text-sm font-medium">Total Distributions</p>
+                    <p class="text-sm font-medium">Total Dispensing Records</p>
                 </div>
                 <h1 class="text-2xl font-black text-gray-700 mt-2">{{ totalDistributionCount.toLocaleString() }}</h1>
                 <div class="flex items-center justify-between gap-2 mt-6">
@@ -415,7 +415,7 @@ onBeforeUnmount(() => {
                     <div class="h-64 relative flex items-center justify-center">
                         <p v-if="distributionError" class="text-sm text-red-600">{{ distributionError }}</p>
                         <p v-else-if="barChartData.labels.length === 0" class="text-sm text-gray-500">
-                            No distribution purposes recorded yet.
+                            No dispensing purposes recorded yet.
                         </p>
                         <Bar v-else :data="barChartData" :options="barChartOptions" />
                     </div>
@@ -423,7 +423,7 @@ onBeforeUnmount(() => {
 
                 <div class="bg-white p-6 rounded-2xl border border-gray-100 flex flex-col justify-between">
                     <div class="flex items-center justify-between">
-                        <h2 class="text-base font-inter font-bold text-gray-800 mb-4">Total Distribution</h2>
+                        <h2 class="text-base font-inter font-bold text-gray-800 mb-4">Total Dispensing Records</h2>
                         <select v-model="distributionPeriod" @change="updateDistributionCharts"
                             class="text-xs font-inter bg-gray-50 border border-gray-200 text-gray-700 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
                             <option value="daily">Daily</option>
