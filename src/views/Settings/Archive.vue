@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { Archive, Search, Building2, Pill, User, RotateCcw, Trash, Layers3 } from '@lucide/vue'
 import { getArchivedRecords, permanentlyDeleteSupplier, setRecordArchived } from '../../services/Archive'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const records = ref([])
 const searchQuery = ref('')
@@ -114,7 +115,7 @@ onMounted(loadArchive)
                                 <span class="ml-1 text-xs font-normal text-slate-400">#{{ record.code }}</span>
                             </p>
                             <p class="text-xs text-slate-500">
-                                {{ record.type }} · Archived {{ new Date(record.archivedAt).toLocaleDateString() }}
+                                {{ record.type }} · Archived {{ formatDisplayDate(record.archivedAt) }}
                             </p>
                         </div>
                     </div>

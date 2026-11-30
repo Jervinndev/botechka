@@ -4,6 +4,7 @@ import { Bell, Check, ChevronDown, LogOut, Settings, X } from '@lucide/vue'
 import { useRouter } from 'vue-router'
 import { getMyProfile, signOutUser } from '../../services/Authservices'
 import { supabase } from '../../supabase/supabase'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const router = useRouter()
 const profile = ref(null)
@@ -111,7 +112,7 @@ async function loadNotifications() {
                     items.push({
                         id: `Inventory-expiry-${medicine.id}`,
                         title: expired ? 'Medicine expired' : 'Medicine expiring soon',
-                        description: `${medicine.medicine_name} ${expired ? 'expired' : 'expires'} on ${expiry.toLocaleDateString()}.`,
+                        description: `${medicine.medicine_name} ${expired ? 'expired' : 'expires'} on ${formatDisplayDate(expiry)}.`,
                         date: medicine.created_at,
                         href: '/inventory'
                     })
@@ -172,9 +173,7 @@ async function logout() {
 }
 
 function formatDate(value) {
-    if (!value) return '—'
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
+    return formatDisplayDate(value)
 }
 
 onMounted(async () => {

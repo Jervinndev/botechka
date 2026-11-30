@@ -1,3 +1,37 @@
+const displayDateFormatter = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: '2-digit',
+    year: 'numeric'
+})
+
+export function formatDisplayDate(value, fallback = '—') {
+    if (value === null || value === undefined || value === '') return fallback
+
+    let date
+    if (value instanceof Date) {
+        date = value
+    } else if (typeof value === 'string') {
+        const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+        if (dateOnly) {
+            const year = Number(dateOnly[1])
+            const month = Number(dateOnly[2])
+            const day = Number(dateOnly[3])
+            date = new Date(year, month - 1, day)
+            if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+                return fallback
+            }
+        } else {
+            date = new Date(value)
+        }
+    } else if (typeof value === 'number') {
+        date = new Date(value)
+    } else {
+        return fallback
+    }
+
+    return Number.isNaN(date.getTime()) ? fallback : displayDateFormatter.format(date)
+}
+
 export function getLocalDateString(date = new Date()) {
     const year = date.getFullYear()
     const month = String(date.getMonth() + 1).padStart(2, '0')

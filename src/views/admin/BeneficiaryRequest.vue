@@ -15,6 +15,7 @@ import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import TablePagination from '../../components/TablePagination.vue'
 import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const requests = ref([])
 const loading = ref(true)
@@ -185,7 +186,7 @@ function requestCode(requestId) {
 }
 
 function formatDate(date) {
-  return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(date))
+  return formatDisplayDate(date)
 }
 
 function statusClass(status) {

@@ -4,6 +4,7 @@ import { ChartColumn, Printer, Download, Search } from '@lucide/vue'
 import { supabase } from '../../supabase/supabase'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const reportTypes = ['Category', 'Inventory', 'Dispensing', 'Beneficiary', 'Supplier', 'Audit Trail', 'Return']
 const selectedReport = ref('Category')
@@ -177,17 +178,17 @@ const reportColumns = computed(() => {
 })
 
 function formatValue(value) {
-    if (!value) return '—'
-    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
-        const date = new Date(value)
-        return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+    if (value === null || value === undefined || value === '') return '—'
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) {
+        return formatDisplayDate(value, value)
     }
     return value
 }
 
 function exportCsv() {
     const header = reportColumns.value.map(([, label]) => label)
-    const rows = reportRows.value.map((row) => reportColumns.value.map(([key]) => row[key] ?? ''))
+    const rows = reportRows.value.map((row) => reportColumns.value.map(([key]) =>
+        row[key] === null || row[key] === undefined || row[key] === '' ? '' : formatValue(row[key])))
     const escapeCell = (value) => `"${String(value).replaceAll('"', '""')}"`
     const csv = [header, ...rows].map((row) => row.map(escapeCell).join(',')).join('\r\n')
     const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }))

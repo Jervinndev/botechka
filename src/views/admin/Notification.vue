@@ -6,6 +6,7 @@ import {
 } from '@lucide/vue'
 import { supabase } from '../../supabase/supabase'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const notifications = ref([])
 const searchQuery = ref('')
@@ -106,7 +107,7 @@ async function loadNotifications() {
                     'Inventory',
                     `expiry-${medicine.id}`,
                     expired ? 'Medicine expired' : 'Medicine expiring soon',
-                    `${medicine.medicine_name} ${expired ? 'expired' : 'expires'} on ${expiry.toLocaleDateString()}.`,
+                    `${medicine.medicine_name} ${expired ? 'expired' : 'expires'} on ${formatDisplayDate(expiry)}.`,
                     medicine.created_at,
                     '/inventory',
                     'expiry'
@@ -155,13 +156,7 @@ function notificationIcon(item) {
 }
 
 function formatRelativeDate(date) {
-    if (!date) return '—'
-    const timestamp = new Date(date).getTime()
-    if (Number.isNaN(timestamp)) return '—'
-    const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000))
-    if (minutes < 60) return `${minutes} min ago`
-    if (minutes < 1440) return `${Math.floor(minutes / 60)} hr ago`
-    return new Date(date).toLocaleDateString()
+    return formatDisplayDate(date)
 }
 
 function savePreferences() {

@@ -10,6 +10,7 @@ import {
     updateManagedAccountRole
 } from '../../services/AccountManagement'
 import { getMyProfile } from '../../services/Authservices'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const accounts = ref([])
 const currentRole = ref('')
@@ -91,9 +92,7 @@ function getInitials(account) {
 }
 
 function formatCreatedAt(date) {
-    if (!date) return '—'
-    const parsedDate = new Date(date)
-    return Number.isNaN(parsedDate.getTime()) ? '—' : parsedDate.toLocaleDateString()
+    return formatDisplayDate(date)
 }
 
 function openCreateModal() {

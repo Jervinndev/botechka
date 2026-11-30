@@ -18,7 +18,7 @@ import { Bar, Line } from 'vue-chartjs'
 import Dashboardskeliton from '../../Skelitonloader/Dashboardskeliton.vue'
 import { getMedicines } from '../../services/Fetches'
 import { getDistributionTransactions } from '../../services/Distribution'
-import { getLocalDateString } from '../../utils/dates'
+import { formatDisplayDate, getLocalDateString } from '../../utils/dates.js'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import { useDark } from '../../composable/useDark.js'
 
@@ -158,7 +158,7 @@ function updateDistributionCharts() {
             const date = new Date(now.getFullYear(), now.getMonth() - offset, 1)
             periods.push({
                 key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
-                label: date.toLocaleDateString(undefined, { month: 'short', year: '2-digit' })
+                label: formatDisplayDate(date)
             })
         }
     } else if (distributionPeriod.value === 'weekly') {
@@ -168,7 +168,7 @@ function updateDistributionCharts() {
             date.setDate(date.getDate() - daysSinceMonday - offset * 7)
             periods.push({
                 key: getLocalDateKey(date),
-                label: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                label: formatDisplayDate(date)
             })
         }
     } else {
@@ -176,7 +176,7 @@ function updateDistributionCharts() {
             const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset)
             periods.push({
                 key: getLocalDateKey(date),
-                label: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                label: formatDisplayDate(date)
             })
         }
     }
@@ -250,12 +250,6 @@ async function fetchAlertsAndExpirations() {
         const endOfWindow = new Date()
         endOfWindow.setDate(endOfWindow.getDate() + 30)
         const lastDate = getLocalDateString(endOfWindow)
-        const dateFormatter = new Intl.DateTimeFormat('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-        })
-
         const expiringMedicines = data
             .filter(medicine =>
                 medicine.expiration_date &&
@@ -276,7 +270,7 @@ async function fetchAlertsAndExpirations() {
                 return {
                     id: medicine.id,
                     name: medicine.medicine_name,
-                    expiryText: `${dateFormatter.format(new Date(`${medicine.expiration_date}T00:00:00`))} (${daysLeft} days left)`,
+                    expiryText: `${formatDisplayDate(medicine.expiration_date)} (${daysLeft} days left)`,
                     units: `${Number(medicine.quantity) || 0} ${medicine.unit || 'units'}`,
                     badgeBg: daysLeft <= 7 ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'
                 }
