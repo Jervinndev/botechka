@@ -596,10 +596,19 @@ onUnmounted(() => {
             <section role="dialog" aria-modal="true" aria-labelledby="medicine-details-title"
                 class="w-full max-w-xl rounded-xl bg-white p-6 shadow-xl">
                 <div class="flex items-start justify-between">
-                    <div>
-                        <h2 id="medicine-details-title" class="text-xl font-bold text-gray-800">{{
-                            selectedMedicine.medicine_name }}</h2>
-                        <p class="mt-1 text-sm text-gray-500">{{ selectedMedicine.medicine_id }}</p>
+                    <div class="flex min-w-0 items-center gap-3">
+                        <img v-if="selectedMedicine.image_url" :src="selectedMedicine.image_url"
+                            :alt="`${selectedMedicine.medicine_name} image`"
+                            class="h-10 w-10 shrink-0 rounded-lg object-cover">
+                        <div v-else
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-xs text-gray-400">
+                            No image
+                        </div>
+                        <div class="min-w-0">
+                            <h2 id="medicine-details-title" class="text-xl font-bold text-gray-800">{{
+                                selectedMedicine.medicine_name }}</h2>
+                            <p class="mt-1 text-sm text-gray-500">{{ selectedMedicine.medicine_id }}</p>
+                        </div>
                     </div>
                     <button type="button" aria-label="Close" @click="selectedMedicine = null"
                         class="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
