@@ -20,6 +20,7 @@ import { getMedicines } from '../../services/Fetches'
 import { getDistributionTransactions } from '../../services/Distribution'
 import { formatDisplayDate, getLocalDateString } from '../../utils/dates.js'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
+import { useDark } from '../../composable/useDark.js'
 
 ChartJS.register(Title, Tooltip, Legend, BarElement, LineElement, PointElement, CategoryScale, LinearScale, ArcElement)
 
