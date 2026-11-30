@@ -1,5 +1,6 @@
 <script setup>
-import homeIllustration from '../assets/Screenshot 2026-10-18 192805-DnAjIRY2.png'
+import homeIllustration from '../assets/Vector(1).png'
+import Phone from '../assets/Frame 96 (1).png'
 import {
     ShieldCheck, NotebookPen, Activity, CalendarClock, Pill, Van, TrendingUp
     , Mail, Stethoscope, CircleUser, ShoppingBag, MessageSquare
@@ -156,8 +157,9 @@ const avatars = [
 
 
 <template>
-    <section class="box-bg relative overflow-hidden bg-white bg-center bg-cover">
-        <div class="relative w-full flex items-center justify-center pt-25 2xl:pt-44 pb-6 transition-all duration-100">
+    <section class="box-bg relative overflow-hidden bg-white bg-center bg-cover h-auto">
+        <div
+            class="relative w-full h-full flex items-center justify-center pt-25 2xl:pt-44 pb-6 transition-all duration-100">
             <div class="mx-auto max-w-7xl w-full grid 2xl:grid-cols-2 md:grid-cols-2 grid-cols-1">
                 <div class="flex flex-col items-start gap-5 font-outfit max-w-xl 2xl:px-0 px-4">
                     <div class="flex items-center gap-2 px-3 py-1 rounded-full w-fit bg-white border border-black/5">
@@ -205,8 +207,9 @@ const avatars = [
                     </div>
                 </div>
 
-                <div class="flex flex-1 items-center justify-center 2xl:pt-0 pt-8 p-4">
+                <div class="relative h-full top-0 flex flex-1 items-center justify-center 2xl:pt-0 pt-8 p-4">
                     <img :src="homeIllustration" alt="Botika ng Bayan illustration" class="w-full object-cover" />
+                    <img :src="Phone" alt="" class="absolute 2xl:h-100 h-50 right-0">
                 </div>
             </div>
         </div>

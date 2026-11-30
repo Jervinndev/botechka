@@ -2,9 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { Moon, Palette, Sun, LaptopMinimal } from '@lucide/vue'
 import { getMyProfile } from '../../services/Authservices'
-import { useDark } from '../../composable/useDark.js'
 
-const { theme, setTheme } = useDark()
 const profile = ref(null)
 
 const themeOptions = [
@@ -37,7 +35,7 @@ onMounted(async () => {
                 <Palette :size="22" /> My Settings
             </h1>
             <p class="mt-1 text-sm text-slate-500">Manage your profile details and dashboard appearance.</p>
-            
+
         </header>
 
         <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
@@ -69,7 +67,8 @@ onMounted(async () => {
                 <label v-for="option in themeOptions" :key="option.value" class="cursor-pointer">
                     <input v-model="theme" @change="setTheme($event.target.value)" type="radio" name="beneficiary-theme"
                         :value="option.value" class="peer sr-only">
-                    <span class="flex h-full flex-col rounded-xl border border-slate-200 p-4 transition hover:border-blue-300 peer-checked:border-blue-600 peer-checked:bg-blue-50">
+                    <span
+                        class="flex h-full flex-col rounded-xl border border-slate-200 p-4 transition hover:border-blue-300 peer-checked:border-blue-600 peer-checked:bg-blue-50">
                         <component :is="option.Icon" :size="20" class="text-blue-700" />
                         <span class="mt-3 text-sm font-semibold text-slate-800">{{ option.label }}</span>
                         <span class="mt-1 text-xs text-slate-500">{{ option.description }}</span>
