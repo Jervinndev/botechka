@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS public.distribution_transactions (
     remarks TEXT,
     created_by UUID NOT NULL
         REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    dispensed_by_name TEXT,
+    dispensed_by_role TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_by UUID
         REFERENCES public.profiles(id) ON DELETE SET NULL,

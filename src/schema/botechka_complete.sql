@@ -688,6 +688,8 @@ CREATE TABLE IF NOT EXISTS public.distribution_transactions (
     remarks TEXT,
     created_by UUID NOT NULL
         REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    dispensed_by_name TEXT,
+    dispensed_by_role TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_by UUID
         REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -2245,6 +2247,10 @@ ALTER TABLE public.distribution_transactions
     ADD COLUMN IF NOT EXISTS medicine_request_id BIGINT
         REFERENCES public.medicine_requests(request_id) ON DELETE RESTRICT;
 
+ALTER TABLE public.distribution_transactions
+    ADD COLUMN IF NOT EXISTS dispensed_by_name TEXT,
+    ADD COLUMN IF NOT EXISTS dispensed_by_role TEXT;
+
 CREATE UNIQUE INDEX IF NOT EXISTS distribution_transactions_request_unique
     ON public.distribution_transactions (medicine_request_id)
     WHERE medicine_request_id IS NOT NULL;
@@ -2285,13 +2291,18 @@ GRANT SELECT ON public.distribution_returns TO authenticated;
 GRANT INSERT, UPDATE ON public.distribution_returns TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.distribution_returns_return_id_seq TO authenticated;
 
+DROP FUNCTION IF EXISTS public.dispense_distribution_workflow(BIGINT, TIMESTAMPTZ, TEXT, JSONB, TEXT, BIGINT);
+
 CREATE OR REPLACE FUNCTION public.dispense_distribution_workflow(
     p_beneficiary_id BIGINT,
     p_distribution_date TIMESTAMPTZ,
     p_purpose TEXT,
     p_items JSONB,
     p_remarks TEXT DEFAULT NULL,
-    p_medicine_request_id BIGINT DEFAULT NULL
+    p_medicine_request_id BIGINT DEFAULT NULL,
+    p_dispenser_id UUID DEFAULT NULL,
+    p_dispenser_name TEXT DEFAULT NULL,
+    p_dispenser_role TEXT DEFAULT NULL
 )
 RETURNS BIGINT
 LANGUAGE plpgsql
@@ -2300,6 +2311,9 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_user_id UUID := auth.uid();
+    v_dispenser public.profiles%ROWTYPE;
+    v_dispenser_name TEXT;
+    v_dispenser_role TEXT;
     v_beneficiary RECORD;
     v_request public.medicine_requests%ROWTYPE;
     v_expected_count INTEGER;
@@ -2312,6 +2326,30 @@ DECLARE
 BEGIN
     IF v_user_id IS NULL OR NOT public.is_current_user_staff() THEN
         RAISE EXCEPTION 'Only signed-in staff can dispense medicines.';
+    END IF;
+    IF p_dispenser_id IS NOT NULL AND p_dispenser_id IS DISTINCT FROM v_user_id THEN
+        RAISE EXCEPTION 'The dispenser must be the signed-in user.';
+    END IF;
+
+    SELECT * INTO v_dispenser
+      FROM public.profiles
+     WHERE id = v_user_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The signed-in staff profile could not be found.';
+    END IF;
+
+    v_dispenser_name := COALESCE(NULLIF(BTRIM(CONCAT_WS(' ',
+        NULLIF(BTRIM(v_dispenser.fname), ''),
+        NULLIF(BTRIM(v_dispenser.mname), ''),
+        NULLIF(BTRIM(v_dispenser.lname), '')
+    )), ''), 'Unknown User');
+    v_dispenser_role := REPLACE(COALESCE(NULLIF(BTRIM(v_dispenser.role), ''), 'N/A'), '_', ' ');
+
+    IF p_dispenser_name IS NOT NULL AND p_dispenser_name IS DISTINCT FROM v_dispenser_name THEN
+        RAISE EXCEPTION 'The dispenser name does not match the signed-in profile.';
+    END IF;
+    IF p_dispenser_role IS NOT NULL AND p_dispenser_role IS DISTINCT FROM v_dispenser_role THEN
+        RAISE EXCEPTION 'The dispenser role does not match the signed-in profile.';
     END IF;
 
     SELECT beneficiary.beneficiary_id, beneficiary.profile_id
@@ -2396,6 +2434,11 @@ BEGIN
         p_beneficiary_id, p_distribution_date, p_purpose, p_items, p_remarks
     );
 
+    UPDATE public.distribution_transactions
+       SET dispensed_by_name = v_dispenser_name,
+           dispensed_by_role = v_dispenser_role
+     WHERE distribution_transaction_id = v_transaction_id;
+
     IF p_medicine_request_id IS NOT NULL THEN
         UPDATE public.distribution_items AS distribution_item
            SET unit_price = requested.unit_price
@@ -2424,9 +2467,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.dispense_distribution_workflow(BIGINT, TIMESTAMPTZ, TEXT, JSONB, TEXT, BIGINT)
+REVOKE ALL ON FUNCTION public.dispense_distribution_workflow(BIGINT, TIMESTAMPTZ, TEXT, JSONB, TEXT, BIGINT, UUID, TEXT, TEXT)
     FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.dispense_distribution_workflow(BIGINT, TIMESTAMPTZ, TEXT, JSONB, TEXT, BIGINT)
+GRANT EXECUTE ON FUNCTION public.dispense_distribution_workflow(BIGINT, TIMESTAMPTZ, TEXT, JSONB, TEXT, BIGINT, UUID, TEXT, TEXT)
     TO authenticated;
 REVOKE EXECUTE ON FUNCTION public.dispense_distribution(BIGINT, TIMESTAMPTZ, TEXT, JSONB, TEXT)
     FROM authenticated;
