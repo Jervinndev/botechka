@@ -34,6 +34,10 @@ export async function getDistributionTransactions() {
             medicine_request_id,
             distribution_date,
             purpose,
+            user_id,
+            created_by,
+            dispensed_by_name,
+            dispensed_by_role,
             beneficiaries(first_name, middle_name, last_name, suffix, beneficiary_type),
             returned_at,
             voided_at,
@@ -75,12 +79,24 @@ export async function voidDistributionTransaction(transactionId) {
     return data
 }
 
-export async function dispenseDistribution({ beneficiaryId, distributionDate, purpose, items, medicineRequestId = null }) {
+export async function dispenseDistribution({
+    beneficiaryId,
+    distributionDate,
+    purpose,
+    items,
+    medicineRequestId = null,
+    dispenserId = null,
+    dispenserName = 'Unknown User',
+    dispenserRole = 'N/A'
+}) {
     const { data, error } = await supabase.rpc('dispense_distribution_workflow', {
         p_beneficiary_id: beneficiaryId,
         p_distribution_date: distributionDate,
         p_purpose: purpose,
         p_medicine_request_id: medicineRequestId,
+        p_dispenser_id: dispenserId,
+        p_dispenser_name: dispenserName,
+        p_dispenser_role: dispenserRole,
         p_items: items.map(({ id, quantity }) => ({
             medicine_id: id,
             quantity
