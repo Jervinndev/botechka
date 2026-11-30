@@ -29,6 +29,7 @@ import TablePagination from '../../components/TablePagination.vue'
 import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { isWithinDateRange } from '../../utils/dateRange.js'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -148,9 +149,7 @@ function hideBeneficiaryMatches() {
 }
 
 function formatDistributionDate(date) {
-    if (!date) return '—'
-    const parsedDate = new Date(date)
-    return Number.isNaN(parsedDate.getTime()) ? '—' : parsedDate.toLocaleString()
+    return formatDisplayDate(date)
 }
 
 function getTransactionCategories(transaction) {

@@ -5,6 +5,7 @@ import { cancelMedicineRequest, getMyMedicineRequests } from '../../services/Med
 import BeneficiaryTopActions from '../../components/beneficiary/BeneficiaryTopActions.vue'
 import { useRoute } from 'vue-router'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const Ismodalopen = ref(false)
 const route = useRoute()
@@ -79,7 +80,7 @@ function requestQuantity(request) {
 }
 
 function formatDate(date) {
-    return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(date))
+    return formatDisplayDate(date)
 }
 
 function statusClass(status) {

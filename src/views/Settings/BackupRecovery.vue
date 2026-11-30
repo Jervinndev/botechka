@@ -14,6 +14,7 @@ import {
     uploadDataBackup,
     validateBackup
 } from '../../services/BackupRecovery'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const settingsKey = 'botechka_backup_preferences'
 const historyKey = 'botechka_backup_history'
@@ -35,9 +36,7 @@ function saveHistory(item) {
 }
 
 function formatDate(date) {
-    if (!date) return '—'
-    const parsedDate = new Date(date)
-    return Number.isNaN(parsedDate.getTime()) ? '—' : parsedDate.toLocaleString()
+    return formatDisplayDate(date)
 }
 
 function formatBytes(bytes) {

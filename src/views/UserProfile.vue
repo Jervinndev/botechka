@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { History, UserRound } from '@lucide/vue'
 import { getMyProfile } from '../services/Authservices'
 import { getMyActivityLog } from '../services/AuditTrail'
+import { formatDisplayDate } from '../utils/dates.js'
 
 const profile = ref(null)
 const activities = ref([])
@@ -15,9 +16,7 @@ const fullName = computed(() => profile.value
     : '')
 
 function formatDate(value) {
-    if (!value) return '—'
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
+    return formatDisplayDate(value)
 }
 
 onMounted(async () => {

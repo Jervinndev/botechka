@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Pencil, Eye, Archive, RotateCcw, X, ChevronDown, FileSpreadsheet } from '@lucide/vue'
 import { getMedicines } from '../../services/Fetches'
@@ -9,10 +9,12 @@ import InventorySkeleton from '../../Skelitonloader/inventoryskeliton.vue'
 import { setRecordArchived } from '../../services/Archive'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import { isWithinDateRange } from '../../utils/dateRange.js'
+import { addDaysToDate, formatDisplayDate, getLocalDateString } from '../../utils/dates.js'
 import readXlsxFile from 'read-excel-file/browser'
 
 const medicines = ref([])
 const dateRange = ref(null)
+const selectedInventoryFilter = ref('all')
 const route = useRoute()
 const isLoading = ref(false)
 const isAddModalOpen = ref(false)
@@ -26,6 +28,8 @@ const actionError = ref('')
 const fetchError = ref('')
 const isImporting = ref(false)
 const importInput = ref(null)
+const expiryAlertDays = ref(30)
+const expiryCutoff = computed(() => addDaysToDate(getLocalDateString(), expiryAlertDays.value))
 
 function normalizeHeader(value) {
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -177,7 +181,7 @@ function handleStockSaved() {
     fetchInventory()
 }
 
-const searchfilter = computed(() => {
+const matchingMedicines = computed(() => {
     const categoryQuery = String(route.query.category || '').trim().toLowerCase()
     const query = searchQuery.value.trim().toLowerCase()
 
@@ -186,11 +190,62 @@ const searchfilter = computed(() => {
             med.category?.trim().toLowerCase() === categoryQuery
         const matchesSearch = !query ||
             med.category?.toLowerCase().includes(query) ||
-            med.medicine_name?.toLowerCase().includes(query)
+            med.medicine_name?.toLowerCase().includes(query) ||
+            med.medicine_id?.toLowerCase().includes(query) ||
+            med.supplier?.toLowerCase().includes(query)
         const matchesDate = isWithinDateRange(med.created_at, dateRange.value)
         return matchesCategory && matchesSearch && matchesDate
     })
 })
+
+function quantityOf(medicine) {
+    return Number(medicine.quantity) || 0
+}
+
+function isOutOfStock(medicine) {
+    return quantityOf(medicine) <= 0
+}
+
+function isLowStock(medicine) {
+    const quantity = quantityOf(medicine)
+    const restockLevel = Number(medicine.restock_level ?? 10)
+    return quantity > 0 && quantity <= restockLevel
+}
+
+function isExpiringSoon(medicine) {
+    const expirationDate = medicine.expiration_date
+    return quantityOf(medicine) > 0 &&
+        /^\d{4}-\d{2}-\d{2}$/.test(expirationDate || '') &&
+        expirationDate >= getLocalDateString() &&
+        expirationDate <= expiryCutoff.value
+}
+
+function isExpired(medicine) {
+    return quantityOf(medicine) > 0 &&
+        /^\d{4}-\d{2}-\d{2}$/.test(medicine.expiration_date || '') &&
+        medicine.expiration_date < getLocalDateString()
+}
+
+function inventoryFilterCount(filter) {
+    if (filter === 'expiring') return matchingMedicines.value.filter(isExpiringSoon).length
+    if (filter === 'low') return matchingMedicines.value.filter(isLowStock).length
+    if (filter === 'out') return matchingMedicines.value.filter(isOutOfStock).length
+    return matchingMedicines.value.length
+}
+
+const inventoryFilters = [
+    { id: 'all', label: 'All Medicines' },
+    { id: 'expiring', label: 'Expiring Soon' },
+    { id: 'low', label: 'Low Stock' },
+    { id: 'out', label: 'Out of Stock' }
+]
+
+const searchfilter = computed(() => matchingMedicines.value.filter(medicine => {
+    if (selectedInventoryFilter.value === 'expiring') return isExpiringSoon(medicine)
+    if (selectedInventoryFilter.value === 'low') return isLowStock(medicine)
+    if (selectedInventoryFilter.value === 'out') return isOutOfStock(medicine)
+    return true
+}))
 
 const totalPages = computed(() => Math.ceil(searchfilter.value.length / pageSize))
 const paginatedMedicines = computed(() => {
@@ -206,7 +261,18 @@ const pageNumbers = computed(() => {
     return Array.from({ length: end - start + 1 }, (_, index) => start + index)
 })
 
-watch([searchQuery, dateRange, () => route.query.category], () => {
+function loadExpiryThreshold() {
+    try {
+        const savedConfiguration = JSON.parse(localStorage.getItem('botechka_configuration') || '{}')
+        const configuredDays = Number(savedConfiguration.expiryAlertDays)
+        expiryAlertDays.value = Number.isFinite(configuredDays) ? Math.max(0, configuredDays) : 30
+    } catch (error) {
+        console.error('Unable to load inventory expiry configuration:', error)
+        expiryAlertDays.value = 30
+    }
+}
+
+watch([searchQuery, dateRange, selectedInventoryFilter, () => route.query.category], () => {
     currentPage.value = 1
 })
 watch(totalPages, pages => {
@@ -214,7 +280,13 @@ watch(totalPages, pages => {
 })
 
 onMounted(() => {
+    loadExpiryThreshold()
+    window.addEventListener('botechka:configuration-updated', loadExpiryThreshold)
     fetchInventory()
+})
+
+onUnmounted(() => {
+    window.removeEventListener('botechka:configuration-updated', loadExpiryThreshold)
 })
 </script>
 
@@ -276,14 +348,30 @@ onMounted(() => {
             </div>
         </div>
 
+        <div class="mt-4 overflow-x-auto rounded-md bg-white p-2" role="tablist" aria-label="Filter inventory by stock status">
+            <div class="flex min-w-max gap-2 font-inter">
+                <button v-for="filter in inventoryFilters" :key="filter.id" type="button" role="tab"
+                    :aria-selected="selectedInventoryFilter === filter.id"
+                    @click="selectedInventoryFilter = filter.id"
+                    :class="selectedInventoryFilter === filter.id
+                        ? 'bg-blue-700 text-white'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                    class="flex items-center gap-2 rounded-md px-3 py-2 text-sm transition">
+                    {{ filter.label }}
+                    <span :class="selectedInventoryFilter === filter.id ? 'bg-white/20' : 'bg-white'"
+                        class="rounded-full px-2 py-0.5 text-xs">{{ inventoryFilterCount(filter.id) }}</span>
+                </button>
+            </div>
+        </div>
+
         <p v-if="actionError" role="alert" class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ actionError
             }}</p>
         <div
             class="hidden 2xl:block w-full h-162 rounded-xl overflow-x-scroll overflow-y-scroll [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] mt-4">
             <!-- Table para sa Dynamic Data galing Supabase -->
-            <table class="w-full bg-white border border-gray-100 rounded-xl border-collapse overflow-x-auto">
+            <table class="w-full min-w-[1500px] bg-white border border-gray-100 rounded-xl border-collapse overflow-x-auto">
                 <thead class="bg-blue-700 text-white">
-                    <tr class="grid grid-cols-9 text-left">
+                    <tr class="grid grid-cols-11 text-left">
                         <th class="p-3 font-semibold text-gray-50">Medicine Name</th>
                         <th class="p-3 font-semibold text-gray-50">Medicine ID</th>
                         <th class="p-3 font-semibold text-gray-50">Category</th>
@@ -292,6 +380,8 @@ onMounted(() => {
                         <th class="p-3 font-semibold text-gray-50">Status</th>
                         <th class="p-3 font-semibold text-gray-50">Dosage</th>
                         <th class="p-3 font-semibold text-gray-50">Unit</th>
+                        <th class="p-3 font-semibold text-gray-50">Supplier Name</th>
+                        <th class="p-3 font-semibold text-gray-50">Expiration Date</th>
                         <th class="p-3 font-semibold text-gray-50">Action</th>
                     </tr>
                 </thead>
@@ -299,19 +389,19 @@ onMounted(() => {
                 <InventorySkeleton v-if="isLoading" />
                 <tbody v-else-if="fetchError">
                     <tr>
-                        <td colspan="9" class="text-center p-6 text-red-600 text-sm">{{ fetchError }}</td>
+                        <td colspan="11" class="text-center p-6 text-red-600 text-sm">{{ fetchError }}</td>
                     </tr>
                 </tbody>
                 <tbody v-else-if="searchfilter.length === 0">
                     <tr>
-                        <td colspan="9" class="text-center p-6 text-gray-500 text-sm">
+                        <td colspan="11" class="text-center p-6 text-gray-500 text-sm">
                             Walang nakitang gamot na tumutugma sa iyong hinahanap.
                         </td>
                     </tr>
                 </tbody>
                 <tbody v-else class="divide-y divide-gray-100 w-full">
                     <tr v-for="med in paginatedMedicines" :key="med.id"
-                        class="grid grid-cols-9 items-center hover:bg-gray-50 w-full">
+                        class="grid grid-cols-11 items-center hover:bg-gray-50 w-full">
                         <td class="flex item-center justify-start text-center gap-3 p-3 text-gray-700">
                             <img v-if="med.image_url" :src="med.image_url" :alt="`${med.medicine_name} image`"
                                 class="h-10 w-10 rounded-lg object-cover">
@@ -320,19 +410,35 @@ onMounted(() => {
                         </td>
                         <td class="p-3 text-gray-500">{{ med.medicine_id || 'N/A' }}</td>
                         <td class="p-3 text-gray-600">{{ med.category }}</td>
-                        <td class="p-3 text-gray-700 font-medium">{{ med.quantity }}</td>
+                        <td class="p-3 text-gray-700 font-medium">{{ quantityOf(med) }}</td>
                         <td class="p-3 text-gray-700">₱{{ Number(med.price || 0).toFixed(2) }}</td>
                         <td class="p-3">
                             <span :class="{
-                                'bg-green-100 text-green-700': med.quantity > med.restock_level,
-                                'bg-yellow-100 text-yellow-700': med.quantity > 0 && med.quantity <= med.restock_level,
-                                'bg-red-100 text-red-700': med.quantity === 0
+                                'bg-green-100 text-green-700': !isLowStock(med) && !isOutOfStock(med),
+                                'bg-yellow-100 text-yellow-700': isLowStock(med),
+                                'bg-red-100 text-red-700': isOutOfStock(med)
                             }" class="px-2 py-1 text-xs rounded-full font-medium">
-                                {{ med.quantity > med.restock_level ? 'Available' : (med.quantity > 0 ? 'Low Stock'
-                                    : 'Out of Stock') }} </span>
+                                {{ isOutOfStock(med) ? 'Out of Stock' : (isLowStock(med) ? 'Low Stock' : 'Available') }}
+                            </span>
                         </td>
                         <td class="p-3 text-gray-700">{{ med.dosage }}</td>
                         <td class="p-3 text-gray-700">{{ med.unit }}</td>
+                        <td class="p-3 text-gray-700">{{ med.supplier || '—' }}</td>
+                        <td class="p-3 text-gray-700">
+                        <div class="flex flex-col items-start gap-1">
+                            <span>{{ formatDisplayDate(med.expiration_date) }}</span>
+
+                            <span v-if="isExpiringSoon(med)"
+                                class="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-700">
+                                Expiring Soon
+                            </span>
+
+                            <span v-else-if="isExpired(med)"
+                                class="rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700">
+                                Expired
+                            </span>
+                        </div>
+                    </td>
                         <td class="p-3 flex items-center gap-2">
                             <button title="View" @click="selectedMedicine = med"
                                 class="p-1.5 text-gray-500 border border-gray-300 hover:bg-blue-50 rounded-lg transition">
@@ -385,11 +491,11 @@ onMounted(() => {
                             <p class="mt-0.5 break-all text-xs text-gray-500">{{ med.medicine_id || 'N/A' }}</p>
                         </div>
                         <span :class="{
-                            'bg-green-100 text-green-700': med.quantity > med.restock_level,
-                            'bg-yellow-100 text-yellow-700': med.quantity > 0 && med.quantity <= med.restock_level,
-                            'bg-red-100 text-red-700': med.quantity === 0
+                            'bg-green-100 text-green-700': !isLowStock(med) && !isOutOfStock(med),
+                            'bg-yellow-100 text-yellow-700': isLowStock(med),
+                            'bg-red-100 text-red-700': isOutOfStock(med)
                         }" class="shrink-0 rounded-full px-2 py-1 text-[11px] font-medium">
-                            {{ med.quantity > med.restock_level ? 'Available' : (med.quantity > 0 ? 'Low Stock' : 'Out of Stock') }}
+                            {{ isOutOfStock(med) ? 'Out of Stock' : (isLowStock(med) ? 'Low Stock' : 'Available') }}
                         </span>
                     </div>
 
@@ -400,7 +506,7 @@ onMounted(() => {
                         </div>
                         <div>
                             <dt class="text-xs text-gray-500">Quantity</dt>
-                            <dd class="mt-0.5 font-medium text-gray-700">{{ med.quantity }} {{ med.unit }}</dd>
+                            <dd class="mt-0.5 font-medium text-gray-700">{{ quantityOf(med) }} {{ med.unit }}</dd>
                         </div>
                         <div>
                             <dt class="text-xs text-gray-500">Price</dt>
@@ -409,6 +515,20 @@ onMounted(() => {
                         <div class="min-w-0">
                             <dt class="text-xs text-gray-500">Dosage</dt>
                             <dd class="mt-0.5 break-words font-medium text-gray-700">{{ med.dosage || '—' }}</dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-gray-500">Supplier Name</dt>
+                            <dd class="mt-0.5 break-words font-medium text-gray-700">{{ med.supplier || '—' }}</dd>
+                        </div>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-gray-500">Expiration Date</dt>
+                            <dd class="mt-0.5 flex flex-wrap items-center gap-1 font-medium text-gray-700">
+                                {{ formatDisplayDate(med.expiration_date) }}
+                                <span v-if="isExpiringSoon(med)"
+                                    class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-700">Expiring soon</span>
+                                <span v-else-if="isExpired(med)"
+                                    class="rounded-full bg-red-100 px-2 py-0.5 text-[11px] text-red-700">Expired</span>
+                            </dd>
                         </div>
                     </dl>
 
@@ -513,7 +633,7 @@ onMounted(() => {
                     </div>
                     <div>
                         <dt class="text-xs text-gray-500">Expiration date</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.expiration_date || '—' }}</dd>
+                        <dd class="mt-1 text-sm font-medium"> {{ formatDisplayDate(selectedMedicine.expiration_date) }} </dd>
                     </div>
                 </dl>
             </section>

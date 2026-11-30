@@ -8,6 +8,7 @@ import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import TablePagination from '../../components/TablePagination.vue'
 import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const isModalOpen = ref(false)
 const isEditModalOpen = ref(false)
@@ -102,8 +103,7 @@ function getAge(birthDate) {
 }
 
 function formatDate(date) {
-    if (!date) return '—'
-    return new Date(`${date}T00:00:00`).toLocaleDateString()
+    return formatDisplayDate(date)
 }
 
 onMounted(fetchBeneficiaries)

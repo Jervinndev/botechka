@@ -4,6 +4,7 @@ import { Bell, Check, LogOut, Settings, X } from '@lucide/vue'
 import { useRouter } from 'vue-router'
 import { getMyProfile, signOutUser } from '../../services/Authservices'
 import { getMyMedicineRequests } from '../../services/MedicineRequests'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const router = useRouter()
 const profile = ref(null)
@@ -88,9 +89,7 @@ async function logout() {
 }
 
 function formatDate(value) {
-    if (!value) return '—'
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
+    return formatDisplayDate(value)
 }
 
 onMounted(async () => {

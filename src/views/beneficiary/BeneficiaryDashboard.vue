@@ -8,6 +8,7 @@ import { getMyBeneficiaryDashboardData } from '../../services/BeneficiaryDashboa
 import { getMyMedicineRequests } from '../../services/MedicineRequests.js'
 import { getMedicines } from '../../services/Fetches.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const med = ref([])
 const requests = ref([])
@@ -51,15 +52,11 @@ const nextDispensingLabel = computed(() => {
 })
 
 function formatDispensingDate(date) {
-    if (!date) return 'No date set'
-    const parsedDate = new Date(`${String(date).slice(0, 10)}T00:00:00`)
-    return Number.isNaN(parsedDate.getTime()) ? 'No date set' : parsedDate.toLocaleDateString()
+    return formatDisplayDate(date, 'No date set')
 }
 
 function formatDistributionDate(date) {
-    if (!date) return '—'
-    const parsedDate = new Date(date)
-    return Number.isNaN(parsedDate.getTime()) ? '—' : parsedDate.toLocaleString()
+    return formatDisplayDate(date)
 }
 
 function getTransactionQuantity(transaction) {
