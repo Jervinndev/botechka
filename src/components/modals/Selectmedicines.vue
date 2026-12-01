@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
 import { getMedicines } from '../../services/Fetches'
+import { formatMedicineSpec } from '../../utils/medicineSpec.js'
 
 const props = defineProps({
     IsOpen: Boolean
@@ -22,7 +23,13 @@ const filteredMedicines = computed(() => {
     const query = searchQuery.value.trim().toLowerCase()
 
     return medicines.value.filter((medicine) => {
-        const matchesQuery = !query || [medicine.name, medicine.medicineId, medicine.category, medicine.strength]
+        const matchesQuery = !query || [
+            medicine.name,
+            medicine.medicineId,
+            medicine.category,
+            medicine.form,
+            medicine.strength
+        ]
             .some((value) => value?.toLowerCase().includes(query))
         const matchesCategory = selectedCategory.value === 'All' || medicine.category === selectedCategory.value
 
@@ -49,7 +56,8 @@ async function fetchMedicines() {
                 name: medicine.medicine_name,
                 image_url: medicine.image_url,
                 category: medicine.category || '',
-                strength: [medicine.dosage, medicine.unit].filter(Boolean).join(' '),
+                form: medicine.dosage || '',
+                strength: medicine.unit || '',
                 unit: medicine.unit || 'units',
                 quantity,
                 price: Number(medicine.price),
@@ -227,7 +235,9 @@ function addSelectedMedicines() {
                                         {{ medicine.category }}
                                     </span>
                                 </td>
-                                <td class="px-3 py-3 text-sm text-slate-700">{{ medicine.strength }}</td>
+                                <td class="px-3 py-3 text-sm text-slate-700">
+                                    {{ formatMedicineSpec(medicine.form, medicine.strength) }}
+                                </td>
                                 <td class="px-3 py-3 text-sm font-semibold"
                                     :class="medicine.stock === 0 ? 'text-red-500' : 'text-slate-800'">
                                     {{ medicine.quantity }}

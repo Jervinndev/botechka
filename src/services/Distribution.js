@@ -45,7 +45,7 @@ export async function getDistributionTransactions() {
             voided_at,
             distribution_items(
                 distribution_item_id, quantity, unit_price, medicine_name, medicine_image_url, unit,
-                medicine:medicines(category),
+                medicine:medicines(category, dosage, unit),
                 distribution_returns(*)
             )
         `)
