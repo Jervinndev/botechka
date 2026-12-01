@@ -31,6 +31,7 @@ import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { isWithinDateRange } from '../../utils/dateRange.js'
 import { formatDisplayDate } from '../../utils/dates.js'
 import { getCachedMyProfile, getMyProfile } from '../../services/Authservices'
+import { formatMedicineSpec } from '../../utils/medicineSpec.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -366,7 +367,8 @@ async function loadRequestForDispensing(requestId) {
                 name: medicine.medicine_name,
                 image_url: medicine.image_url,
                 category: medicine.category || '',
-                strength: [medicine.dosage, medicine.unit].filter(Boolean).join(' '),
+                form: medicine.dosage || '',
+                strength: medicine.unit || '',
                 unit: medicine.unit || 'units',
                 price: Number(item.unit_price),
                 stock,
@@ -665,8 +667,8 @@ watch(() => route.query.requestId, (requestId) => {
                                     <tr>
                                         <th class="px-3 py-2">Image</th>
                                         <th class="px-3 py-2">Medicine</th>
-                                        <th class="px-3 py-2">Stock</th>
                                         <th class="px-3 py-2">Quantity</th>
+                                        <th class="px-3 py-2">Price</th>
                                         <th class="px-3 py-2 text-center">Action</th>
                                     </tr>
                                 </thead>
@@ -681,9 +683,10 @@ watch(() => route.query.requestId, (requestId) => {
                                         </td>
                                         <td class="px-3 py-2">
                                             <p class="font-medium">{{ medicine.name }}</p>
-                                            <p class="text-xs text-gray-400">{{ medicine.strength }}</p>
+                                            <p class="text-xs text-gray-400">
+                                                {{ formatMedicineSpec(medicine.form, medicine.strength) }}
+                                            </p>
                                         </td>
-                                        <td class="px-3 py-2">{{ medicine.stock }} {{ medicine.unit }}</td>
                                         <td class="px-3 py-2">
                                             <div class="flex items-center gap-2">
                                                 <button type="button" :aria-label="`Decrease ${medicine.name} quantity`"
@@ -704,6 +707,10 @@ watch(() => route.query.requestId, (requestId) => {
                                                     <Plus :size="14" />
                                                 </button>
                                             </div>
+                                        </td>
+                                        <td class="whitespace-nowrap px-3 py-2">
+                                            <p>₱{{ Number(medicine.price || 0).toFixed(2) }}</p>
+                                            <p class="text-xs text-gray-400">per unit</p>
                                         </td>
                                         <td class="px-3 py-2 text-center">
                                             <button type="button" :aria-label="`Remove ${medicine.name}`"
@@ -778,10 +785,16 @@ watch(() => route.query.requestId, (requestId) => {
                                 class="flex items-center gap-3 border-b border-gray-100 py-2 last:border-b-0">
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate text-sm font-medium text-gray-800">{{ medicine.name }}</p>
-                                    <p class="text-xs text-gray-500">{{ medicine.quantity }} {{ medicine.unit }}</p>
+                                    <p class="text-xs text-gray-500">
+                                        {{ formatMedicineSpec(medicine.form, medicine.strength) }}
+                                    </p>
+                                    <p class="text-xs text-gray-500">
+                                        {{ medicine.quantity }} ×
+                                        ₱{{ Number(medicine.price || 0).toFixed(2) }}
+                                    </p>
                                 </div>
                                 <span class="shrink-0 text-xs font-medium text-gray-700">
-                                    ₱{{ ((Number(medicine.price) || 0) * Number(medicine.quantity || 0)).toFixed(2) }}
+                                    ₱{{ (Number(medicine.price || 0) * Number(medicine.quantity || 0)).toFixed(2) }}
                                 </span>
                             </div>
                         </div>
@@ -956,8 +969,13 @@ watch(() => route.query.requestId, (requestId) => {
                                                         <div class="min-w-0 flex-1">
                                                             <p class="truncate text-sm font-medium text-gray-700">{{
                                                                 item.medicine_name }}</p>
-                                                            <p class="text-xs text-gray-500">{{ item.quantity }} {{
-                                                                item.unit || 'units' }}</p>
+                                                            <p class="text-xs text-gray-400">
+                                                                {{ formatMedicineSpec(item.medicine?.dosage, item.medicine?.unit) }}
+                                                            </p>
+                                                            <p class="text-xs text-gray-500">{{ item.quantity }}</p>
+                                                            <p class="text-[12px] text-gray-400">
+                                                                ₱{{ Number(item.unit_price || 0).toFixed(2) }} per unit
+                                                            </p>
                                                         </div>
                                                     </li>
                                                 </ul>
@@ -1102,10 +1120,13 @@ watch(() => route.query.requestId, (requestId) => {
                                 </td>
                                 <td class="px-3 py-2">
                                     <p class="font-medium">{{ item.medicine_name }}</p>
+                                    <p class="text-xs text-gray-400">
+                                        {{ formatMedicineSpec(item.medicine?.dosage, item.medicine?.unit) }}
+                                    </p>
                                     <p class="text-xs text-gray-400">{{ item.medicine?.category || 'Uncategorized' }}</p>
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-2">
-                                    {{ item.quantity }} {{ item.unit || 'units' }}
+                                    {{ item.quantity }}
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-2">
                                     ₱{{ Number(item.unit_price || 0).toFixed(2) }}
@@ -1179,7 +1200,7 @@ watch(() => route.query.requestId, (requestId) => {
                     <p class="mt-1">{{ getBeneficiaryName(transactionToVoid.beneficiaries) }}</p>
                     <p class="mt-1">
                         {{ transactionToVoid.distribution_items.length }} medicine(s),
-                        {{ getTransactionQuantity(transactionToVoid) }} total units
+                        {{ getTransactionQuantity(transactionToVoid) }} total quantity
                     </p>
                 </div>
                 <p v-if="voidError" role="alert" class="mt-3 text-sm text-red-600">{{ voidError }}</p>
@@ -1217,7 +1238,7 @@ watch(() => route.query.requestId, (requestId) => {
                     <p class="mt-1">{{ getBeneficiaryName(transactionToReturn.beneficiaries) }}</p>
                     <p class="mt-1">
                         {{ transactionToReturn.distribution_items.length }} medicine(s),
-                        {{ getTransactionQuantity(transactionToReturn) }} total units
+                        {{ getTransactionQuantity(transactionToReturn) }} total quantity
                     </p>
                 </div>
                 <div class="mt-4 max-h-64 space-y-3 overflow-y-auto">
