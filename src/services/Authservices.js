@@ -124,3 +124,39 @@ export const getMyProfile = async () => {
         return { success: false, error: error instanceof Error ? error.message : 'Unable to fetch profile.' }
     }
 }
+
+export async function changeMyPassword({ currentPassword, newPassword }) {
+    try {
+        const { data: { user }, error: userError } = await supabase.auth.getUser()
+        if (userError) throw userError
+        if (!user?.email) throw new Error('Unable to verify the signed-in account.')
+
+        const { data, error: verificationError } = await supabase.auth.signInWithPassword({
+            email: user.email,
+            password: currentPassword
+        })
+
+        if (verificationError) {
+            const message = verificationError.message.toLowerCase()
+            throw new Error(message.includes('invalid login credentials')
+                ? 'The current password is incorrect.'
+                : verificationError.message)
+        }
+
+        if (data.user?.id !== user.id) {
+            throw new Error('The signed-in account could not be verified.')
+        }
+
+        const { error: updateError } = await supabase.auth.updateUser({
+            password: newPassword
+        })
+        if (updateError) throw updateError
+
+        return { success: true }
+    } catch (error) {
+        return {
+            success: false,
+            error: error instanceof Error ? error.message : 'Unable to update your password.'
+        }
+    }
+}
