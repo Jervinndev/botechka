@@ -30,6 +30,7 @@ import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { isWithinDateRange } from '../../utils/dateRange.js'
 import { formatDisplayDate } from '../../utils/dates.js'
+import { getCachedMyProfile, getMyProfile } from '../../services/Authservices'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,6 +52,7 @@ const alertMessage = ref('')
 const isLoadingOptions = ref(false)
 const optionsError = ref('')
 const transactions = ref([])
+const dispenserProfile = ref(getCachedMyProfile())
 const isLoadingTransactions = ref(false)
 const transactionsError = ref('')
 const successMessage = ref('')
@@ -74,9 +76,25 @@ const isVoidConfirmOpen = ref(false)
 const isVoiding = ref(false)
 const voidError = ref('')
 const totalMedicineQuantity = computed(() => selectedMedicines.value.reduce((total, medicine) => total + medicine.quantity, 0))
+const totalValueReceived = computed(() => selectedMedicines.value.reduce(
+    (total, medicine) => total + Math.round((Number(medicine.price) || 0) * 100) * Number(medicine.quantity || 0),
+    0
+) / 100)
 const selectedBeneficiary = computed(() => beneficiaries.value.find(
     (beneficiary) => beneficiary.beneficiary_id === selectedBeneficiaryId.value
 ))
+const dispensedByName = computed(() => {
+    const name = [
+        dispenserProfile.value?.fname,
+        dispenserProfile.value?.mname,
+        dispenserProfile.value?.lname
+    ].filter((part) => part?.trim()).join(' ')
+    return name ? formatName(name) : 'Admin'
+})
+const dispenserRole = computed(() => {
+    const role = dispenserProfile.value?.role?.replace(/_/g, ' ')
+    return role ? formatName(role) : 'Admin'
+})
 const filteredBeneficiaries = computed(() => {
     const query = beneficiaryQuery.value.trim().toLowerCase()
     return beneficiaries.value.filter((beneficiary) =>
@@ -126,6 +144,16 @@ function getBeneficiaryName(beneficiary) {
         beneficiary.last_name,
         beneficiary.suffix
     ].filter(Boolean).join(' ')
+}
+
+function formatName(name) {
+    return name.split(/\s+/).filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+        .join(' ')
+}
+
+function capitalizeLabel(label) {
+    return label ? label.charAt(0).toUpperCase() + label.slice(1) : ''
 }
 
 function selectBeneficiary(beneficiary) {
@@ -328,6 +356,7 @@ async function loadRequestForDispensing(requestId) {
                 category: medicine.category || '',
                 strength: [medicine.dosage, medicine.unit].filter(Boolean).join(' '),
                 unit: medicine.unit || 'units',
+                price: Number(item.unit_price),
                 stock,
                 quantity: Number(item.quantity)
             }
@@ -495,6 +524,13 @@ function handlePurposeSaved(purpose) {
 }
 
 onMounted(() => {
+    getMyProfile().then((result) => {
+        if (result.success) {
+            dispenserProfile.value = result.data
+        } else {
+            console.error('Unable to load dispensing staff profile:', result.error)
+        }
+    })
     fetchFormOptions().then(() => loadRequestForDispensing(route.query.requestId)).catch((error) => {
         console.error('Error preparing distribution form:', error)
         optionsError.value = error.message || 'Unable to load dispensing form.'
@@ -697,35 +733,55 @@ watch(() => route.query.requestId, (requestId) => {
                     <div class="mt-4 border border-black/10 rounded-xl p-4">
                         <div class="flex justify-between items-center py-2">
                             <span class="text-sm text-gray-500">Beneficiary</span>
-                            <span class="text-sm font-medium text-gray-700">{{ selectedBeneficiary ?
-                                getBeneficiaryName(selectedBeneficiary) : 'Not selected' }}</span>
+                            <span :class="selectedBeneficiary ? 'text-gray-800' : 'text-gray-400'"
+                                class="text-sm font-medium">
+                                {{ selectedBeneficiary ? formatName(getBeneficiaryName(selectedBeneficiary)) : 'Not selected' }}
+                            </span>
                         </div>
                         <div class="flex justify-between items-center py-2 border-t border-gray-100">
                             <span class="text-sm text-gray-500">Purpose</span>
-                            <span class="text-sm font-medium text-gray-700">{{ selectedPurpose?.purpose_name || 'Not selected' }}</span>
+                            <span :class="selectedPurpose ? 'text-gray-800' : 'text-gray-400'"
+                                class="text-sm font-medium">
+                                {{ selectedPurpose ? capitalizeLabel(selectedPurpose.purpose_name) : 'Not selected' }}
+                            </span>
                         </div>
                         <div class="flex justify-between items-center py-2 border-t border-gray-100">
                             <span class="text-sm text-gray-500">Medicine Items</span>
-                            <span class="text-sm font-medium text-gray-700">{{ selectedMedicines.length }}</span>
+                            <span class="text-sm font-semibold text-gray-800">{{ selectedMedicines.length }}</span>
                         </div>
                         <div class="flex justify-between items-center py-2 border-t border-gray-100">
                             <span class="text-sm text-gray-500">Total Quantity</span>
                             <span class="text-sm font-semibold text-blue-700">{{ totalMedicineQuantity }}</span>
                         </div>
-                        <div v-if="selectedMedicines.length" class="mt-2 border-t border-gray-100 pt-3">
-                            <h2 class="mb-2 text-sm font-medium text-gray-700">Selected Medicines</h2>
+                        <div class="flex justify-between items-center py-2 border-t border-gray-100">
+                            <span class="text-sm text-gray-500">Total Value Received</span>
+                            <span class="text-sm font-semibold text-emerald-700">₱{{ totalValueReceived.toFixed(2) }}</span>
+                        </div>
+                        <div class="mt-2 border-t border-gray-100 pt-3">
+                            <h2 class="mb-1 text-sm font-medium text-gray-700">Added Medicines</h2>
+                            <p v-if="!selectedMedicines.length" class="py-2 text-xs text-gray-400">
+                                No medicines added yet
+                            </p>
                             <div v-for="medicine in selectedMedicines" :key="medicine.id"
                                 class="flex items-center gap-3 border-b border-gray-100 py-2 last:border-b-0">
-                                <img v-if="medicine.image_url" :src="medicine.image_url" :alt="`${medicine.name} image`"
-                                    class="h-10 w-10 rounded-lg object-cover">
-                                <div v-else
-                                    class="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100 text-xs text-gray-400">
-                                    No image
-                                </div>
                                 <div class="min-w-0 flex-1">
-                                    <p class="truncate text-sm font-medium text-gray-700">{{ medicine.name }}</p>
+                                    <p class="truncate text-sm font-medium text-gray-800">{{ medicine.name }}</p>
                                     <p class="text-xs text-gray-500">{{ medicine.quantity }} {{ medicine.unit }}</p>
                                 </div>
+                                <span class="shrink-0 text-xs font-medium text-gray-700">
+                                    ₱{{ ((Number(medicine.price) || 0) * Number(medicine.quantity || 0)).toFixed(2) }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="mt-2 border-t border-gray-100 pt-3">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-xs text-gray-500">Dispensed By</p>
+                                    <p class="text-sm font-semibold text-gray-800">{{ dispensedByName }}</p>
+                                </div>
+                                <span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                                    {{ dispenserRole }}
+                                </span>
                             </div>
                         </div>
                     </div>
