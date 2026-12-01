@@ -113,6 +113,8 @@ const filteredTransactions = computed(() => {
             `dist-${String(transaction.distribution_transaction_id).padStart(4, '0')}`,
             transaction.distribution_date,
             transaction.purpose,
+            transaction.dispensed_by_name,
+            transaction.total_value,
             transaction.beneficiaries?.beneficiary_type,
             getBeneficiaryName(transaction.beneficiaries),
             ...transaction.distribution_items.flatMap((item) => [
@@ -188,6 +190,16 @@ function getTransactionCategories(transaction) {
 
 function getTransactionQuantity(transaction) {
     return transaction.distribution_items.reduce((total, item) => total + Number(item.quantity || 0), 0)
+}
+
+function getTransactionValue(transaction) {
+    const totalValue = Number(transaction.total_value || 0)
+    if (totalValue !== 0) return totalValue
+
+    return transaction.distribution_items.reduce(
+        (total, item) => total + Number(item.unit_price || 0) * Number(item.quantity || 0),
+        0
+    )
 }
 
 function toggleTransaction(transactionId) {
@@ -818,30 +830,32 @@ watch(() => route.query.requestId, (requestId) => {
                     </div>
                 </div>
                 <div class="w-full overflow-x-auto border border-gray-100 rounded-lg">
-                    <table class="w-full min-w-[900px] border-collapse text-left">
+                    <table class="w-full min-w-[1500px] border-collapse text-left">
                         <thead>
                             <tr class="bg-[#2638FF] text-white">
-                                <th class="px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Transaction</th>
-                                <th class="px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Date &amp; Time
+                                <th class="min-w-[110px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Transaction</th>
+                                <th class="min-w-[130px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Date &amp; Time
                                 </th>
-                                <th class="px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Beneficiary</th>
-                                <th class="px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Category</th>
-                                <th class="px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Quantity</th>
-                                <th class="px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Purpose</th>
-                                <th class="px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Status</th>
-                                <th class="px-4 py-3 text-[12px] font-semibold uppercase tracking-wide text-center">
+                                <th class="min-w-[200px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Beneficiary</th>
+                                <th class="min-w-[220px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Category</th>
+                                <th class="min-w-[110px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Quantity</th>
+                                <th class="min-w-[150px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Total Value Received</th>
+                                <th class="min-w-[170px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Dispensed By</th>
+                                <th class="min-w-[140px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Purpose</th>
+                                <th class="min-w-[140px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide">Status</th>
+                                <th class="min-w-[150px] px-4 py-3 text-[12px] font-semibold uppercase tracking-wide text-center">
                                     Action</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             <tr v-if="isLoadingTransactions || transactionsError">
-                                <td colspan="8" class="px-4 py-8 text-center text-sm text-gray-500">
+                                <td colspan="10" class="px-4 py-8 text-center text-sm text-gray-500">
                                     <ViewSkeliton v-if="isLoadingTransactions" variant="table" />
                                     <span v-else>{{ transactionsError }}</span>
                                 </td>
                             </tr>
                             <tr v-else-if="filteredTransactions.length === 0">
-                                <td colspan="8" class="px-4 py-8 text-center text-sm text-gray-500">
+                                <td colspan="10" class="px-4 py-8 text-center text-sm text-gray-500">
                                     No dispensing records match the selected filters.
                                 </td>
                             </tr>
@@ -852,28 +866,37 @@ watch(() => route.query.requestId, (requestId) => {
                                     tabindex="0" role="button"
                                     :aria-expanded="expandedTransactionId === transaction.distribution_transaction_id"
                                     class="cursor-pointer hover:bg-gray-50 transition-colors focus:outline-none focus-visible:bg-blue-50">
-                                    <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
+                                    <td class="min-w-[110px] px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
                                         DIST-{{ String(transaction.distribution_transaction_id).padStart(4, '0') }}
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
+                                    <td class="min-w-[130px] px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
                                         {{ formatDistributionDate(transaction.distribution_date) }}
                                     </td>
-                                    <td class="px-4 py-3">
+                                    <td class="min-w-[200px] px-4 py-3">
                                         <p class="text-sm font-medium text-gray-700">{{
                                             getBeneficiaryName(transaction.beneficiaries) }}</p>
                                         <p class="text-[12px] text-gray-400 mt-1">{{
                                             transaction.beneficiaries?.beneficiary_type || 'Beneficiary' }}</p>
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-600">
+                                    <td class="min-w-[220px] px-4 py-3 text-sm text-gray-600">
                                         {{ getTransactionCategories(transaction).join(', ') || 'Uncategorized' }}
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
+                                    <td class="min-w-[110px] px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
                                         {{ getTransactionQuantity(transaction) }}
                                         <span class="text-xs text-gray-400">({{ transaction.distribution_items.length }}
                                             items)</span>
                                     </td>
-                                    <td class="px-4 py-3 text-sm text-gray-500">{{ transaction.purpose }}</td>
-                                    <td class="px-4 py-3 text-sm">
+                                    <td class="min-w-[150px] px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
+                                        ₱{{ getTransactionValue(transaction).toFixed(2) }}
+                                    </td>
+                                    <td class="min-w-[170px] px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
+                                        <p>{{ transaction.dispensed_by_name || 'N/A' }}</p>
+                                        <p class="text-[12px] text-gray-400 capitalize">
+                                            {{ String(transaction.dispensed_by_role || '').replace(/_/g, ' ') }}
+                                        </p>
+                                    </td>
+                                    <td class="min-w-[140px] px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{{ transaction.purpose }}</td>
+                                    <td class="min-w-[140px] px-4 py-3 text-sm whitespace-nowrap">
                                         <span :class="transaction.voided_at
                                             ? 'bg-red-50 text-red-700'
                                             : transaction.returned_at
@@ -885,7 +908,7 @@ watch(() => route.query.requestId, (requestId) => {
                                             {{ transaction.voided_at ? 'Voided' : transaction.returned_at ? 'Returned' : hasRecordedReturns(transaction) ? 'Partially returned' : 'Dispensed' }}
                                         </span>
                                     </td>
-                                    <td class="px-4 py-3">
+                                    <td class="min-w-[150px] px-4 py-3">
                                         <div class="flex items-center justify-center gap-2" @click.stop>
                                             <button type="button" title="View transaction"
                                                 @click="showTransaction(transaction)"
@@ -910,7 +933,7 @@ watch(() => route.query.requestId, (requestId) => {
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td colspan="8" class="bg-gray-100 px-6 py-0">
+                                    <td colspan="10" class="bg-gray-100 px-6 py-0">
                                         <Transition enter-active-class="transition duration-200 ease-out"
                                             enter-from-class="opacity-0 -translate-y-2"
                                             enter-to-class="opacity-100 translate-y-0"
@@ -965,7 +988,7 @@ watch(() => route.query.requestId, (requestId) => {
         <section v-if="isTransactionViewOpen && viewedTransaction"
             class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
             <div role="dialog" aria-modal="true" aria-labelledby="distribution-view-title"
-                class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+                class="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <h2 id="distribution-view-title" class="text-lg font-bold text-gray-800">Dispensing Details
@@ -979,11 +1002,11 @@ watch(() => route.query.requestId, (requestId) => {
                         <X :size="20" />
                     </button>
                 </div>
-                <dl class="mt-5 grid gap-3 border-b border-gray-100 pb-4 sm:grid-cols-2">
+                <dl class="mt-5 grid gap-3 border-b border-gray-100 pb-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
-                        <dt class="text-xs text-gray-400">Beneficiary</dt>
+                        <dt class="text-xs text-gray-400">Transaction</dt>
                         <dd class="mt-1 text-sm font-medium text-gray-700">
-                            {{ getBeneficiaryName(viewedTransaction.beneficiaries) }}
+                            DIST-{{ String(viewedTransaction.distribution_transaction_id).padStart(4, '0') }}
                         </dd>
                     </div>
                     <div>
@@ -993,30 +1016,147 @@ watch(() => route.query.requestId, (requestId) => {
                         </dd>
                     </div>
                     <div>
+                        <dt class="text-xs text-gray-400">Beneficiary</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-700">
+                            {{ getBeneficiaryName(viewedTransaction.beneficiaries) }}
+                            <span class="mt-1 block text-[12px] text-gray-400">
+                                {{ viewedTransaction.beneficiaries?.beneficiary_type || 'Beneficiary' }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-400">Category</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-700">
+                            {{ getTransactionCategories(viewedTransaction).join(', ') || 'Uncategorized' }}
+                        </dd>
+                    </div>
+                    <div>
                         <dt class="text-xs text-gray-400">Purpose</dt>
                         <dd class="mt-1 text-sm font-medium text-gray-700">{{ viewedTransaction.purpose }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-gray-400">Status</dt>
+                        <dt class="text-xs text-gray-400">Total Quantity</dt>
                         <dd class="mt-1 text-sm font-medium text-gray-700">
-                            {{ viewedTransaction.voided_at ? 'Voided' : viewedTransaction.returned_at ? 'Returned to inventory' : 'Dispensed' }}
+                            {{ getTransactionQuantity(viewedTransaction) }}
+                            <span class="text-[12px] font-normal text-gray-400">
+                                ({{ viewedTransaction.distribution_items.length }} items)
+                            </span>
                         </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-400">Total Value Received</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-700">
+                            ₱{{ getTransactionValue(viewedTransaction).toFixed(2) }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-400">Dispensed By</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-700">
+                            {{ viewedTransaction.dispensed_by_name || 'N/A' }}
+                            <span class="mt-1 block text-[12px] font-normal text-gray-400 capitalize">
+                                {{ String(viewedTransaction.dispensed_by_role || 'N/A').replace(/_/g, ' ') }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-400">Status</dt>
+                        <dd class="mt-1">
+                            <span :class="viewedTransaction.voided_at
+                                ? 'bg-red-50 text-red-700'
+                                : viewedTransaction.returned_at
+                                    ? 'bg-amber-50 text-amber-700'
+                                    : hasRecordedReturns(viewedTransaction)
+                                        ? 'bg-amber-50 text-amber-700'
+                                        : 'bg-green-50 text-green-700'"
+                                class="rounded-full px-2.5 py-1 text-xs font-medium">
+                                {{ viewedTransaction.voided_at ? 'Voided' : viewedTransaction.returned_at ? 'Returned' : hasRecordedReturns(viewedTransaction) ? 'Partially returned' : 'Dispensed' }}
+                            </span>
+                        </dd>
+                    </div>
+                    <div v-if="viewedTransaction.remarks">
+                        <dt class="text-xs text-gray-400">Remarks</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-700">{{ viewedTransaction.remarks }}</dd>
                     </div>
                 </dl>
                 <h3 class="mb-2 mt-4 text-sm font-semibold text-gray-700">Medicines</h3>
-                <ul class="divide-y divide-gray-100 rounded-lg border border-gray-100">
-                    <li v-for="(item, index) in viewedTransaction.distribution_items"
-                        :key="`${item.medicine_name}-${index}`" class="flex items-center gap-3 p-3">
-                        <img v-if="item.medicine_image_url" :src="item.medicine_image_url"
-                            :alt="`${item.medicine_name} image`" class="h-10 w-10 rounded-md object-cover">
-                        <div v-else class="h-10 w-10 rounded-md bg-gray-100"></div>
-                        <p class="min-w-0 flex-1 truncate text-sm font-medium text-gray-700">{{ item.medicine_name }}
-                        </p>
-                        <p class="whitespace-nowrap text-sm text-gray-500">{{ item.quantity }} {{ item.unit || 'units'
-                            }}
-                        </p>
-                    </li>
-                </ul>
+                <div class="w-full overflow-x-auto rounded-lg border border-gray-100">
+                    <table class="w-full min-w-[600px] border-collapse text-left">
+                        <thead class="bg-gray-50 text-xs font-semibold uppercase text-gray-500">
+                            <tr>
+                                <th class="px-3 py-2">Image</th>
+                                <th class="px-3 py-2">Medicine</th>
+                                <th class="px-3 py-2">Quantity</th>
+                                <th class="px-3 py-2">Unit Price</th>
+                                <th class="px-3 py-2">Subtotal</th>
+                                <th class="px-3 py-2">Returned</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <tr v-for="(item, index) in viewedTransaction.distribution_items"
+                                :key="`${item.medicine_name}-${index}`" class="text-sm text-gray-700">
+                                <td class="px-3 py-2">
+                                    <img v-if="item.medicine_image_url" :src="item.medicine_image_url"
+                                        :alt="`${item.medicine_name} image`"
+                                        class="h-10 w-10 rounded-md object-cover">
+                                    <div v-else class="h-10 w-10 rounded-md bg-gray-100"></div>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <p class="font-medium">{{ item.medicine_name }}</p>
+                                    <p class="text-xs text-gray-400">{{ item.medicine?.category || 'Uncategorized' }}</p>
+                                </td>
+                                <td class="whitespace-nowrap px-3 py-2">
+                                    {{ item.quantity }} {{ item.unit || 'units' }}
+                                </td>
+                                <td class="whitespace-nowrap px-3 py-2">
+                                    ₱{{ Number(item.unit_price || 0).toFixed(2) }}
+                                </td>
+                                <td class="whitespace-nowrap px-3 py-2">
+                                    ₱{{ (Number(item.unit_price || 0) * Number(item.quantity || 0)).toFixed(2) }}
+                                </td>
+                                <td class="px-3 py-2">
+                                    {{ (item.distribution_returns || []).reduce((total, returnRecord) => total + Number(returnRecord.quantity || 0), 0) }}
+                                </td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="border-t border-gray-100 bg-gray-50 text-sm text-gray-600">
+                                <td colspan="6" class="px-3 py-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-3">
+                                        <span>Total Items: {{ viewedTransaction.distribution_items.length }}</span>
+                                        <span>Total Quantity: {{ getTransactionQuantity(viewedTransaction) }}</span>
+                                        <span class="font-semibold text-emerald-700">
+                                            Grand Total: ₱{{ getTransactionValue(viewedTransaction).toFixed(2) }}
+                                        </span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <section v-if="hasRecordedReturns(viewedTransaction)" class="mt-5">
+                    <h3 class="mb-2 text-sm font-semibold text-gray-700">Return History</h3>
+                    <ul class="divide-y divide-gray-100 rounded-lg border border-gray-100">
+                        <template v-for="(item, itemIndex) in viewedTransaction.distribution_items"
+                            :key="`${item.medicine_name}-returns-${itemIndex}`">
+                            <li v-for="(returnRecord, returnIndex) in item.distribution_returns || []"
+                                :key="returnRecord.return_id || `${itemIndex}-${returnIndex}`"
+                                class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm text-gray-600">
+                                <span class="font-medium text-gray-700">{{ item.medicine_name }}</span>
+                                <span>{{ returnRecord.quantity }} returned</span>
+                                <span>{{ returnRecord.medicine_condition || '—' }}</span>
+                                <span v-if="returnRecord.created_at || returnRecord.returned_at" class="text-gray-400">
+                                    {{ formatDistributionDate(returnRecord.created_at || returnRecord.returned_at) }}
+                                </span>
+                            </li>
+                        </template>
+                    </ul>
+                </section>
+                <div class="mt-5 flex justify-end">
+                    <button type="button" @click="isTransactionViewOpen = false"
+                        class="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50">
+                        Close
+                    </button>
+                </div>
             </div>
         </section>
     </Transition>

@@ -34,6 +34,8 @@ export async function getDistributionTransactions() {
             medicine_request_id,
             distribution_date,
             purpose,
+            remarks,
+            total_value,
             user_id,
             created_by,
             dispensed_by_name,
@@ -44,7 +46,7 @@ export async function getDistributionTransactions() {
             distribution_items(
                 distribution_item_id, quantity, unit_price, medicine_name, medicine_image_url, unit,
                 medicine:medicines(category),
-                distribution_returns(quantity, medicine_condition, beneficiary_credit)
+                distribution_returns(*)
             )
         `)
         .order('distribution_date', { ascending: false })
