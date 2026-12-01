@@ -1,0 +1,19 @@
+*   [33m7539059[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mdispensing[m[33m)[m Merge pull request #56 from Jervinndev/dispensing
+[31m|[m[32m\[m  
+[31m|[m * [33ma8d1f14[m[33m ([m[1;31morigin/dispensing[m[33m)[m Inayus ang dispensing module
+[31m|[m[31m/[m  
+*   [33m4a83316[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/return[m[33m, [m[1;32mreturn[m[33m)[m Merge pull request #55 from Jervinndev/return
+[33m|[m[34m\[m  
+[33m|[m * [33m9edfeca[m add all returns in the return reports
+[33m|[m[33m/[m  
+*   [33m21665d8[m[33m ([m[1;32medit-dispensingdetails[m[33m, [m[1;32medit-dispensing[m[33m)[m Merge pull request #54 from Jervinndev/edit-dispensing
+[35m|[m[36m\[m  
+[35m|[m * [33mc448073[m[33m ([m[1;31morigin/edit-dispensing[m[33m)[m Edit Dispensing of price and quantity
+[35m|[m[35m/[m  
+*   [33m2e3262c[m Merge pull request #53 from Jervinndev/edit-medicines-module
+[1;31m|[m[1;32m\[m  
+[1;31m|[m * [33m3aa4434[m[33m ([m[1;31morigin/edit-medicines-module[m[33m, [m[1;32medit-medicines-module[m[33m)[m edit select medicine in dispensing
+* [1;32m|[m   [33m36a86d4[m[33m ([m[1;32mrename-distribution[m[33m)[m Merge pull request #52 from Jervinndev/rename-distribution
+[1;33m|[m[1;34m\[m [1;32m\[m  
+[1;33m|[m * [1;32m|[m [33mc1b814b[m[33m ([m[1;31morigin/rename-distribution[m[33m)[m Rename Distribution to Dispensing
+[1;33m|[m [1;32m|[m[1;32m/[m  
