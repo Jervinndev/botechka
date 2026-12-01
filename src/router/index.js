@@ -87,12 +87,6 @@ const router = createRouter({
             meta: { hideHeader: true }
         },
         {
-            path: '/user-profile',
-            name: 'user-profile',
-            component: UserProfile,
-            meta: { requiresAuth: true, allowedRoles: ['beneficiary', 'personnel', 'admin', 'super_admin'], hideHeader: true }
-        },
-        {
             path: '/forgot-password',
             name: 'forgot-password',
             component: Forgotpassword,
@@ -192,6 +186,16 @@ const router = createRouter({
                     path: '/beneficiaryrequest',
                     name: 'beneficiaryrequest',
                     component: Beneficiaryrequest,
+                },
+                {
+                    path: '/user-profile',
+                    name: 'user-profile',
+                    component: UserProfile,
+                    meta: {
+                        requiresAuth: true,
+                        allowedRoles: ['beneficiary', 'personnel', 'admin', 'super_admin'],
+                        hideHeader: true
+                    }
                 },
                 {
                     path: '/settings',

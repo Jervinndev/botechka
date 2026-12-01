@@ -278,12 +278,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="pt-4 pb-4 pl-4">
-        <aside :class="[
-            'bg-white transition-all duration-300 flex flex-col border-r border-gray-200',
-            'w-full rounded-2xl 2xl:h-full h-0 md:shrink-0',
-            isCollapsed ? 'md:w-20' : 'md:w-80'
-        ]">
+    <div class="h-dvh min-h-0 shrink-0 overflow-hidden py-4 pl-4">
+
+            <aside :class="[
+                'flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border-r border-gray-200 bg-white transition-all duration-300',
+                'w-full md:shrink-0',
+                isCollapsed ? 'md:w-20' : 'md:w-80'
+            ]">
+
             <!-- Mobile header -->
             <div
                 class="fixed inset-x-0 top-0 z-50 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 md:hidden">
@@ -306,7 +308,8 @@ onUnmounted(() => {
 
             <!-- Sidebar content -->
             <div :class="[
-                'fixed bottom-0 left-0 top-10 z-40 flex w-72 max-w-[85vw] flex-col 2xl:rounded-2xl rounded-none justify-between overflow-y-auto bg-white p-4 transition-transform duration-300 md:static md:z-auto md:h-full md:w-auto md:max-w-none md:overflow-visible md:p-0 md:translate-x-0',
+                'fixed bottom-0 left-0 top-16 z-40 flex w-72 max-w-[85vw] flex-col justify-between overflow-y-auto overscroll-contain bg-white p-4 transition-transform duration-300',
+                'md:static md:z-auto md:h-full md:min-h-0 md:w-auto md:max-w-none md:flex-1 md:min-h-0 md:overflow-x-hidden md:overflow-y-auto md:p-0 md:translate-x-0',
                 isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
             ]">
                 <div>

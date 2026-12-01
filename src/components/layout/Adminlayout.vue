@@ -31,11 +31,30 @@ watch(
 onBeforeUnmount(() => routeAnimation?.kill())
 </script>
 
+
+
+
 <template>
-    <section class="flex min-h-screen flex-col bg-gray-100 md:h-screen md:flex-row overflow-hidden">
-        <Sidebar />
-        <main ref="pageContainer" class="min-w-0 flex-1 p-4 pt-12 md:overflow-auto md:pt-4">
+    <section
+        class="flex min-h-dvh flex-col bg-gray-100
+               md:h-dvh md:min-h-0 md:flex-row md:overflow-hidden"
+    >
+        <!-- Sidebar -->
+        <Sidebar
+            class="md:h-full md:min-h-0 md:shrink-0 md:self-stretch"
+        />
+
+        <!-- Main content -->
+        <main
+            ref="pageContainer"
+            class="min-w-0 flex-1 p-4 pt-12
+                   md:h-full md:min-h-0
+                   md:overflow-x-hidden md:overflow-y-auto
+                   md:pt-4"
+        >
             <router-view />
         </main>
     </section>
 </template>
+
+
