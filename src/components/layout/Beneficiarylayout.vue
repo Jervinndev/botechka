@@ -32,9 +32,10 @@ onBeforeUnmount(() => routeAnimation?.kill())
 </script>
 
 <template>
-    <section class="flex flex-col md:flex-row bg-gray-100 min-h-screen md:h-screen">
+    <section class="flex min-h-dvh flex-col bg-gray-100 md:h-dvh md:flex-row">
         <Sidebar :is-beneficiary-layout="true" />
-        <main ref="pageContainer" class="flex-1 min-w-0 p-4 pt-12 md:pt-4 md:overflow-auto">
+        <div class="h-16 shrink-0 md:hidden" aria-hidden="true"></div>
+        <main ref="pageContainer" class="min-w-0 flex-1 p-4 pt-0 md:pt-4 md:overflow-auto">
             <router-view />
         </main>
     </section>

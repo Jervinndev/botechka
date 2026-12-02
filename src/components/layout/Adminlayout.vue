@@ -44,10 +44,12 @@ onBeforeUnmount(() => routeAnimation?.kill())
             class="md:h-full md:min-h-0 md:shrink-0 md:self-stretch"
         />
 
+        <div class="h-16 shrink-0 md:hidden" aria-hidden="true"></div>
+
         <!-- Main content -->
         <main
             ref="pageContainer"
-            class="min-w-0 flex-1 p-4 pt-12
+            class="min-w-0 flex-1 p-4 pt-0
                    md:h-full md:min-h-0
                    md:overflow-x-hidden md:overflow-y-auto
                    md:pt-4"
