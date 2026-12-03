@@ -3,6 +3,11 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Settings2, Save, Search, X } from '@lucide/vue'
 import { getMedicines } from '../../services/Fetches'
 import { updateMedicine } from '../../services/Medicines'
+import {
+    DEFAULT_BENEFICIARY_BUDGET,
+    getBeneficiaryBudgetSettings,
+    saveBeneficiaryBudgetSettings
+} from '../../services/BeneficiaryBudget'
 
 const storageKey = 'botechka_configuration'
 const settings = reactive({
@@ -20,6 +25,11 @@ const isRestockModalOpen = ref(false)
 const selectedMedicine = ref(null)
 const restockLevelDraft = ref(0)
 const restockError = ref('')
+const beneficiaryBudget = reactive({ ...DEFAULT_BENEFICIARY_BUDGET })
+const isLoadingBeneficiaryBudget = ref(true)
+const isSavingBeneficiaryBudget = ref(false)
+const beneficiaryBudgetSuccess = ref('')
+const beneficiaryBudgetError = ref('')
 
 const matchingMedicines = computed(() => {
     const query = searchQuery.value.trim().toLowerCase()
@@ -44,6 +54,50 @@ async function loadMedicines() {
         errorMessage.value = error.message || 'Unable to load medicines from inventory.'
     } finally {
         isLoadingMedicines.value = false
+    }
+}
+
+async function loadBeneficiaryBudget() {
+    isLoadingBeneficiaryBudget.value = true
+    beneficiaryBudgetError.value = ''
+
+    try {
+        Object.assign(beneficiaryBudget, await getBeneficiaryBudgetSettings())
+    } catch (error) {
+        console.error('Unable to load beneficiary budget settings:', error)
+        beneficiaryBudgetError.value = error.message || 'Unable to load beneficiary budget settings.'
+    } finally {
+        isLoadingBeneficiaryBudget.value = false
+    }
+}
+
+async function saveBeneficiaryBudget() {
+    if (isSavingBeneficiaryBudget.value || isLoadingBeneficiaryBudget.value) return
+
+    const annualBudget = Number(beneficiaryBudget.annual_beneficiary_budget)
+    const threshold = Number(beneficiaryBudget.budget_threshold)
+    if (!Number.isFinite(annualBudget) || annualBudget < 0
+        || !Number.isFinite(threshold) || threshold < 0) {
+        beneficiaryBudgetError.value = 'Enter valid amounts that are zero or greater.'
+        beneficiaryBudgetSuccess.value = ''
+        return
+    }
+
+    isSavingBeneficiaryBudget.value = true
+    beneficiaryBudgetError.value = ''
+    beneficiaryBudgetSuccess.value = ''
+    try {
+        const saved = await saveBeneficiaryBudgetSettings({
+            annual_beneficiary_budget: annualBudget,
+            budget_threshold: threshold
+        })
+        Object.assign(beneficiaryBudget, saved)
+        beneficiaryBudgetSuccess.value = 'Beneficiary budget settings saved.'
+    } catch (error) {
+        console.error('Unable to save beneficiary budget settings:', error)
+        beneficiaryBudgetError.value = error.message || 'Unable to save beneficiary budget settings.'
+    } finally {
+        isSavingBeneficiaryBudget.value = false
     }
 }
 
@@ -140,6 +194,7 @@ onMounted(() => {
         errorMessage.value = 'Saved configuration could not be read.'
     }
     loadMedicines()
+    loadBeneficiaryBudget()
 })
 </script>
 
@@ -215,6 +270,47 @@ onMounted(() => {
             <p class="mt-2 text-xs text-slate-500">
                 Select a medicine to view its current stock and edit its minimum stock level.
             </p>
+        </section>
+
+        <section class="mt-8 rounded-xl border border-gray-100 bg-white p-5 sm:p-6">
+            <h3 class="text-base font-semibold text-[#404040]">Beneficiary Budget</h3>
+            <p class="mt-1 text-sm text-[#808080]">
+                Annual budget and allowable overage before an availment is blocked.
+            </p>
+
+            <p v-if="beneficiaryBudgetSuccess" role="status"
+                class="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
+                {{ beneficiaryBudgetSuccess }}
+            </p>
+            <p v-if="beneficiaryBudgetError" role="alert"
+                class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                {{ beneficiaryBudgetError }}
+            </p>
+
+            <form @submit.prevent="saveBeneficiaryBudget" class="mt-5 grid gap-5">
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <label class="text-sm font-medium text-slate-700">
+                        Annual Beneficiary Budget (₱)
+                        <input v-model.number="beneficiaryBudget.annual_beneficiary_budget" type="number" min="0"
+                            step="0.01" required :disabled="isLoadingBeneficiaryBudget || isSavingBeneficiaryBudget"
+                            class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-blue-500 disabled:bg-slate-50">
+                    </label>
+                    <label class="text-sm font-medium text-slate-700">
+                        Budget Threshold (₱)
+                        <input v-model.number="beneficiaryBudget.budget_threshold" type="number" min="0" step="0.01"
+                            required :disabled="isLoadingBeneficiaryBudget || isSavingBeneficiaryBudget"
+                            class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-blue-500 disabled:bg-slate-50">
+                        <span class="mt-1 block text-xs font-normal text-slate-500">
+                            Can be overridden for individual beneficiaries.
+                        </span>
+                    </label>
+                </div>
+                <button type="submit"
+                    :disabled="isLoadingBeneficiaryBudget || isSavingBeneficiaryBudget"
+                    class="flex w-fit items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+                    <Save :size="16" /> {{ isSavingBeneficiaryBudget ? 'Saving...' : 'Save Beneficiary Budget' }}
+                </button>
+            </form>
         </section>
 
         <div v-if="isRestockModalOpen && selectedMedicine"
