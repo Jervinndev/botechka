@@ -33,7 +33,9 @@ function resetForm() {
     registration_date: getLocalDateString(),
     status: 'Active',
     eligibility: 'Pending',
-    next_dispensing_date: ''
+    next_dispensing_date: '',
+    annual_beneficiary_budget: '',
+    budget_threshold: ''
   })
   errorMessage.value = ''
 }
@@ -48,6 +50,17 @@ async function saveBeneficiary() {
   if (!form.first_name.trim() || !form.last_name.trim()) {
     errorMessage.value = 'Ilagay ang first name at last name.'
     return
+  }
+
+  for (const [field, label] of [
+    ['annual_beneficiary_budget', 'Annual beneficiary budget'],
+    ['budget_threshold', 'Budget threshold']
+  ]) {
+    if (form[field] !== '' && form[field] != null
+      && (!Number.isFinite(Number(form[field])) || Number(form[field]) < 0)) {
+      errorMessage.value = `${label} must be a valid amount that is zero or greater.`
+      return
+    }
   }
 
   isSaving.value = true
@@ -68,7 +81,13 @@ async function saveBeneficiary() {
       next_dispensing_date: form.next_dispensing_date || null,
       contact_number: form.contact_number.trim() || null,
       address: form.address.trim() || null,
-      barangay: form.barangay.trim() || null
+      barangay: form.barangay.trim() || null,
+      annual_beneficiary_budget: form.annual_beneficiary_budget === '' || form.annual_beneficiary_budget == null
+        ? null
+        : Number(form.annual_beneficiary_budget),
+      budget_threshold: form.budget_threshold === '' || form.budget_threshold == null
+        ? null
+        : Number(form.budget_threshold)
     }
     const result = props.beneficiary
       ? await updateBeneficiary(props.beneficiary.beneficiary_id, payload)
@@ -226,6 +245,26 @@ async function saveBeneficiary() {
                 <input type="tel" v-model="form.contact_number"
                   class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
                   placeholder="e.g. 09XXXXXXXXX">
+              </div>
+            </div>
+          </section>
+
+          <section class="grid gap-2 border-t border-gray-100 pt-5">
+            <h2 class="font-inter text-lg font-semibold text-[#404040]">Budget Overrides</h2>
+            <p class="text-sm text-[#808080]">
+              Leave either amount blank to use the system-wide beneficiary budget setting.
+            </p>
+
+            <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="grid gap-1">
+                <label class="font-inter text-sm font-medium text-[#404040]">Annual beneficiary budget (₱)</label>
+                <input v-model.number="form.annual_beneficiary_budget" type="number" min="0" step="0.01"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
+              </div>
+              <div class="grid gap-1">
+                <label class="font-inter text-sm font-medium text-[#404040]">Budget threshold (₱)</label>
+                <input v-model.number="form.budget_threshold" type="number" min="0" step="0.01"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
               </div>
             </div>
           </section>

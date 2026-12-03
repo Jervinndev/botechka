@@ -47,6 +47,31 @@ SELECT request.request_id,
           AND item.medicine_id = request.medicine_id
  );
 
+CREATE TABLE IF NOT EXISTS public.system_beneficiary_budget_settings (
+    singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+    annual_beneficiary_budget NUMERIC(10,2) NOT NULL DEFAULT 20000
+        CHECK (annual_beneficiary_budget >= 0),
+    budget_threshold NUMERIC(10,2) NOT NULL DEFAULT 300
+        CHECK (budget_threshold >= 0),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.system_beneficiary_budget_settings (singleton)
+VALUES (TRUE)
+ON CONFLICT (singleton) DO NOTHING;
+
+ALTER TABLE public.system_beneficiary_budget_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Staff can manage beneficiary budget settings"
+    ON public.system_beneficiary_budget_settings;
+CREATE POLICY "Staff can manage beneficiary budget settings"
+    ON public.system_beneficiary_budget_settings
+    FOR ALL TO authenticated
+    USING (public.is_current_user_staff())
+    WITH CHECK (public.is_current_user_staff());
+
+GRANT SELECT, INSERT, UPDATE ON public.system_beneficiary_budget_settings TO authenticated;
+
 CREATE TABLE IF NOT EXISTS public.beneficiary_annual_benefits (
     requester_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
     benefit_year INTEGER NOT NULL,
@@ -137,19 +162,29 @@ DECLARE
     v_user_id UUID := auth.uid();
     v_year INTEGER := EXTRACT(YEAR FROM timezone('Asia/Manila', NOW()))::INTEGER;
     v_limit NUMERIC(10,2);
+    v_threshold NUMERIC(10,2);
     v_used NUMERIC(10,2);
-    v_beneficiary_id BIGINT;
 BEGIN
     IF v_user_id IS NULL THEN
         RAISE EXCEPTION 'You must be signed in to view your annual benefit.';
     END IF;
 
+    SELECT COALESCE(beneficiary.annual_beneficiary_budget, settings.annual_beneficiary_budget, 20000),
+           COALESCE(beneficiary.budget_threshold, settings.budget_threshold, 300)
+      INTO v_limit, v_threshold
+      FROM (SELECT 1) AS defaults
+      LEFT JOIN public.beneficiaries AS beneficiary
+        ON beneficiary.profile_id = v_user_id
+       AND beneficiary.archived_at IS NULL
+      LEFT JOIN public.system_beneficiary_budget_settings AS settings
+        ON settings.singleton = TRUE;
+
     INSERT INTO public.beneficiary_annual_benefits (requester_id, benefit_year)
     VALUES (v_user_id, v_year)
     ON CONFLICT (requester_id, benefit_year) DO NOTHING;
 
-    SELECT benefit.limit_amount, benefit.used_amount
-      INTO v_limit, v_used
+    SELECT benefit.used_amount
+      INTO v_used
       FROM public.beneficiary_annual_benefits AS benefit
      WHERE benefit.requester_id = v_user_id
        AND benefit.benefit_year = v_year;
@@ -157,8 +192,9 @@ BEGIN
     RETURN jsonb_build_object(
         'year', v_year,
         'limit', v_limit,
+        'threshold', v_threshold,
         'used', v_used,
-        'remaining', GREATEST(v_limit - v_used, 0)
+        'remaining', GREATEST(v_limit + v_threshold - v_used, 0)
     );
 END;
 $$;
@@ -190,6 +226,7 @@ DECLARE
     v_total NUMERIC(10,2) := 0;
     v_year INTEGER := EXTRACT(YEAR FROM timezone('Asia/Manila', NOW()))::INTEGER;
     v_limit NUMERIC(10,2);
+    v_threshold NUMERIC(10,2);
     v_used NUMERIC(10,2);
 BEGIN
     IF v_user_id IS NULL THEN
@@ -213,6 +250,14 @@ BEGIN
     IF v_beneficiary_id IS NULL THEN
         RAISE EXCEPTION 'Your beneficiary account must be linked to an active beneficiary record before requesting medicines.';
     END IF;
+
+    SELECT COALESCE(beneficiary.annual_beneficiary_budget, settings.annual_beneficiary_budget, 20000),
+           COALESCE(beneficiary.budget_threshold, settings.budget_threshold, 300)
+      INTO v_limit, v_threshold
+      FROM public.beneficiaries AS beneficiary
+      LEFT JOIN public.system_beneficiary_budget_settings AS settings
+        ON settings.singleton = TRUE
+     WHERE beneficiary.beneficiary_id = v_beneficiary_id;
 
     IF p_beneficiary_type IS NULL
        OR p_beneficiary_type NOT IN ('Senior Citizen', 'PWD', 'General') THEN
@@ -265,8 +310,8 @@ BEGIN
        VALUES (v_user_id, v_year)
        ON CONFLICT (requester_id, benefit_year) DO NOTHING;
 
-       SELECT benefit.limit_amount, benefit.used_amount
-         INTO v_limit, v_used
+       SELECT benefit.used_amount
+         INTO v_used
          FROM public.beneficiary_annual_benefits AS benefit
         WHERE benefit.requester_id = v_user_id
           AND benefit.benefit_year = v_year
@@ -311,9 +356,9 @@ BEGIN
         RAISE EXCEPTION 'One or more selected medicines are unavailable.';
     END IF;
 
-    IF v_used + v_total > v_limit THEN
+    IF v_used + v_total > v_limit + v_threshold THEN
         RAISE EXCEPTION 'This request exceeds your remaining annual medicine benefit of ₱%.',
-            GREATEST(v_limit - v_used, 0);
+            GREATEST(v_limit + v_threshold - v_used, 0);
     END IF;
 
     INSERT INTO public.medicine_requests (

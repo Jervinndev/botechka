@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS public.beneficiaries (
     barangay TEXT,
     status TEXT NOT NULL DEFAULT 'Active',
     profile_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    annual_beneficiary_budget NUMERIC(10,2) CHECK (annual_beneficiary_budget >= 0),
+    budget_threshold NUMERIC(10,2) CHECK (budget_threshold >= 0),
     archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -23,6 +25,8 @@ CREATE TABLE IF NOT EXISTS public.beneficiaries (
 ALTER TABLE public.beneficiaries
     ADD COLUMN IF NOT EXISTS profile_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS next_dispensing_date DATE,
+    ADD COLUMN IF NOT EXISTS annual_beneficiary_budget NUMERIC(10,2) CHECK (annual_beneficiary_budget >= 0),
+    ADD COLUMN IF NOT EXISTS budget_threshold NUMERIC(10,2) CHECK (budget_threshold >= 0),
     ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
 
 CREATE UNIQUE INDEX IF NOT EXISTS beneficiaries_profile_id_unique

@@ -87,6 +87,7 @@ DECLARE
     v_total NUMERIC(10,2);
     v_year INTEGER;
     v_limit NUMERIC(10,2);
+    v_threshold NUMERIC(10,2);
     v_used NUMERIC(10,2);
     v_transaction_id BIGINT;
 BEGIN
@@ -118,7 +119,8 @@ BEGIN
         RAISE EXCEPTION 'The dispenser role does not match the signed-in profile.';
     END IF;
 
-    SELECT beneficiary.beneficiary_id, beneficiary.profile_id
+    SELECT beneficiary.beneficiary_id, beneficiary.profile_id,
+           beneficiary.annual_beneficiary_budget, beneficiary.budget_threshold
       INTO v_beneficiary
       FROM public.beneficiaries AS beneficiary
      WHERE beneficiary.beneficiary_id = p_beneficiary_id
@@ -184,15 +186,19 @@ BEGIN
         ON CONFLICT (requester_id, benefit_year) DO NOTHING;
 
         IF v_beneficiary.profile_id IS NOT NULL THEN
-            SELECT benefit.limit_amount, benefit.used_amount
-              INTO v_limit, v_used
+            SELECT COALESCE(v_beneficiary.annual_beneficiary_budget, settings.annual_beneficiary_budget, 20000),
+                   COALESCE(v_beneficiary.budget_threshold, settings.budget_threshold, 300),
+                   benefit.used_amount
+              INTO v_limit, v_threshold, v_used
               FROM public.beneficiary_annual_benefits AS benefit
+              LEFT JOIN public.system_beneficiary_budget_settings AS settings
+                ON settings.singleton = TRUE
              WHERE benefit.requester_id = v_beneficiary.profile_id
                AND benefit.benefit_year = v_year
-             FOR UPDATE;
-            IF v_used + v_total > v_limit THEN
+             FOR UPDATE OF benefit;
+            IF v_used + v_total > v_limit + v_threshold THEN
                 RAISE EXCEPTION 'This dispensing exceeds the beneficiary''s remaining annual limit of ₱%.',
-                    GREATEST(v_limit - v_used, 0);
+                    GREATEST(v_limit + v_threshold - v_used, 0);
             END IF;
             UPDATE public.beneficiary_annual_benefits
                SET used_amount = used_amount + v_total,
