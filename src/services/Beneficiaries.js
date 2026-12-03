@@ -15,7 +15,6 @@ export async function getBeneficiaries() {
         return { data: null, error }
     }
 }
-
 export async function getBeneficiaryCount() {
     const { data, error } = await supabase.rpc('get_beneficiary_count')
 

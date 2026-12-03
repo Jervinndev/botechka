@@ -106,6 +106,13 @@ function formatDate(date) {
     return formatDisplayDate(date)
 }
 
+function formatCurrency(value) {
+    return `₱${Number(value || 0).toLocaleString('en-PH', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    })}`
+}
+
 onMounted(fetchBeneficiaries)
 </script>
 
@@ -162,7 +169,8 @@ onMounted(fetchBeneficiaries)
                             <th class="p-3 font-semibold text-gray-50">Beneficiary Type</th>
                             <th class="p-3 font-semibold text-gray-50">Age</th>
                             <th class="p-3 font-semibold text-gray-50">Registered</th>
-                            <th class="p-3 font-semibold text-gray-50">Eligibility</th>
+                            <th class="p-3 font-semibold text-gray-50">Budget Status</th>
+                            <th class="p-3 font-semibold text-gray-50 text-right">Remaining Budget</th>
                             <th class="p-3 font-semibold text-gray-50 text-right">Action</th>
                         </tr>
                     </thead>
@@ -190,9 +198,17 @@ onMounted(fetchBeneficiaries)
                                 formatDate(beneficiary.registration_date) }}</td>
                             <td class="p-3">
                                 <span
-                                    class="inline-flex whitespace-nowrap rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">
+                                    class="inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium"
+                                    :class="beneficiary.eligibility === 'Not Eligible'
+                                        ? 'bg-red-100 text-red-700'
+                                        : beneficiary.eligibility === 'Low Budget'
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : 'bg-green-100 text-green-700'">
                                     {{ beneficiary.eligibility || '—' }}
                                 </span>
+                            </td>
+                            <td class="whitespace-nowrap p-3 text-right text-sm font-medium text-gray-700">
+                                {{ formatCurrency(beneficiary.budget_remaining_amount) }}
                             </td>
                             <td class="p-3 text-right">
                                 <div class="flex items-center justify-end gap-2">
@@ -246,6 +262,22 @@ onMounted(fetchBeneficiaries)
                 <div>
                     <dt class="text-xs text-gray-500">Type</dt>
                     <dd class="mt-1 text-sm font-medium">{{ selectedBeneficiary.beneficiary_type || '—' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-gray-500">Annual Budget</dt>
+                    <dd class="mt-1 text-sm font-medium">{{ formatCurrency(selectedBeneficiary.annual_budget_amount) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-gray-500">Total Amount Used</dt>
+                    <dd class="mt-1 text-sm font-medium">{{ formatCurrency(selectedBeneficiary.budget_used_amount) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-gray-500">Remaining Budget</dt>
+                    <dd class="mt-1 text-sm font-medium">{{ formatCurrency(selectedBeneficiary.budget_remaining_amount) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-gray-500">Outstanding Balance</dt>
+                    <dd class="mt-1 text-sm font-medium">{{ formatCurrency(selectedBeneficiary.budget_outstanding_amount) }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-gray-500">Birth date</dt>

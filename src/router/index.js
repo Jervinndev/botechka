@@ -33,7 +33,7 @@ import SettingsSuppliers from '../views/Settings/Suppliers.vue'
 
 // Beneficiary pages
 import BeneficiaryDashboard from '../views/beneficiary/BeneficiaryDashboard.vue'
-import AvailableMedicines from '../views/beneficiary/AvailableMedicines.vue'
+import BeneficiaryBudget from '../views/beneficiary/Budget.vue'
 import Beneficiarylayout from '../components/layout/Beneficiarylayout.vue'
 import SuperAdminLayout from '../components/layout/superadmin.vue'
 import Notificationbene from '../views/beneficiary/Notificationbene.vue'
@@ -114,7 +114,7 @@ const router = createRouter({
                 {
                     path: '/available-medicines',
                     name: 'available-medicines',
-                    component: AvailableMedicines,
+                    component: BeneficiaryBudget,
                     meta: { requiresAuth: true, beneficiaryOnly: true, hideHeader: true }
                 },
                 {

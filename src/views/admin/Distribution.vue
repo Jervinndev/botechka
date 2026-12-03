@@ -84,6 +84,10 @@ const totalValueReceived = computed(() => selectedMedicines.value.reduce(
 const selectedBeneficiary = computed(() => beneficiaries.value.find(
     (beneficiary) => beneficiary.beneficiary_id === selectedBeneficiaryId.value
 ))
+const selectedBudgetRemaining = computed(() => Number(selectedBeneficiary.value?.budget_remaining_amount || 0))
+const selectedOutstanding = computed(() => Number(selectedBeneficiary.value?.budget_outstanding_amount || 0))
+const selectedDispensableBudget = computed(() => selectedBudgetRemaining.value
+    + Math.max(300 - selectedOutstanding.value, 0))
 const dispensedByName = computed(() => {
     const name = [
         dispenserProfile.value?.fname,
@@ -147,6 +151,13 @@ function getBeneficiaryName(beneficiary) {
         beneficiary.last_name,
         beneficiary.suffix
     ].filter(Boolean).join(' ')
+}
+
+function formatCurrency(value) {
+    return `₱${Number(value || 0).toLocaleString('en-PH', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    })}`
 }
 
 function formatName(name) {
@@ -252,7 +263,7 @@ async function confirmVoidTransaction() {
     voidError.value = ''
     try {
         await voidDistributionTransaction(transactionToVoid.value.distribution_transaction_id)
-        await fetchTransactions()
+        await Promise.all([fetchTransactions(), fetchBeneficiaries(selectedBeneficiary.value)])
         isVoidConfirmOpen.value = false
         transactionToVoid.value = null
         successMessage.value = 'Dispensing record voided and medicines restored to inventory.'
@@ -756,6 +767,31 @@ watch(() => route.query.requestId, (requestId) => {
                                 class="text-sm font-medium">
                                 {{ selectedBeneficiary ? formatName(getBeneficiaryName(selectedBeneficiary)) : 'Not selected' }}
                             </span>
+                        </div>
+                        <div v-if="selectedBeneficiary"
+                            class="border-t border-gray-100 py-3 text-xs">
+                            <div class="flex justify-between gap-3">
+                                <span class="text-gray-500">Budget status</span>
+                                <span class="font-semibold" :class="selectedBeneficiary.eligibility === 'Not Eligible'
+                                    ? 'text-red-700'
+                                    : selectedBeneficiary.eligibility === 'Low Budget'
+                                        ? 'text-amber-700'
+                                        : 'text-emerald-700'">
+                                    {{ selectedBeneficiary.eligibility }}
+                                </span>
+                            </div>
+                            <div class="mt-2 flex justify-between gap-3">
+                                <span class="text-gray-500">Remaining budget</span>
+                                <span class="font-semibold text-gray-800">{{ formatCurrency(selectedBudgetRemaining) }}</span>
+                            </div>
+                            <div class="mt-2 flex justify-between gap-3">
+                                <span class="text-gray-500">Outstanding balance</span>
+                                <span class="font-semibold text-gray-800">{{ formatCurrency(selectedOutstanding) }}</span>
+                            </div>
+                            <p v-if="totalValueReceived > selectedDispensableBudget"
+                                class="mt-2 rounded-md bg-red-50 p-2 text-red-700">
+                                This dispensing exceeds the remaining budget and ₱300 outstanding limit.
+                            </p>
                         </div>
                         <div class="flex justify-between items-center py-2 border-t border-gray-100">
                             <span class="text-sm text-gray-500">Purpose</span>

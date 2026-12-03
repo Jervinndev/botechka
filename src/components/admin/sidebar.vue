@@ -115,7 +115,7 @@ const personnelItems = [
 
 const beneficiaryItems = [
     {
-        label: 'Available medicines',
+        label: 'Budget',
         to: { name: 'available-medicines' },
         Icon: Pill
     },

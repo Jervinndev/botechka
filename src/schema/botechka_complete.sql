@@ -426,7 +426,13 @@ CREATE TABLE IF NOT EXISTS public.beneficiaries (
     birth_date DATE,
     sex TEXT,
     registration_date DATE NOT NULL DEFAULT CURRENT_DATE,
-    eligibility TEXT NOT NULL DEFAULT 'Pending',
+    eligibility TEXT NOT NULL DEFAULT 'Normal',
+    budget_year INTEGER NOT NULL DEFAULT EXTRACT(YEAR FROM timezone('Asia/Manila', NOW()))::INTEGER,
+    annual_budget_amount NUMERIC(10,2) NOT NULL DEFAULT 20000,
+    budget_used_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+    budget_remaining_amount NUMERIC(10,2) NOT NULL DEFAULT 20000,
+    budget_outstanding_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+    budget_carryover_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
     next_dispensing_date DATE,
     contact_number TEXT,
     address TEXT,
@@ -440,7 +446,28 @@ CREATE TABLE IF NOT EXISTS public.beneficiaries (
 ALTER TABLE public.beneficiaries
     ADD COLUMN IF NOT EXISTS profile_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS next_dispensing_date DATE,
-    ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+    ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS budget_year INTEGER NOT NULL DEFAULT EXTRACT(YEAR FROM timezone('Asia/Manila', NOW()))::INTEGER,
+    ADD COLUMN IF NOT EXISTS annual_budget_amount NUMERIC(10,2) NOT NULL DEFAULT 20000,
+    ADD COLUMN IF NOT EXISTS budget_used_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS budget_remaining_amount NUMERIC(10,2) NOT NULL DEFAULT 20000,
+    ADD COLUMN IF NOT EXISTS budget_outstanding_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS budget_carryover_amount NUMERIC(10,2) NOT NULL DEFAULT 0;
+
+ALTER TABLE public.beneficiaries
+    ALTER COLUMN eligibility SET DEFAULT 'Normal',
+    DROP CONSTRAINT IF EXISTS beneficiaries_annual_budget_amount_check,
+    ADD CONSTRAINT beneficiaries_annual_budget_amount_check CHECK (annual_budget_amount = 20000),
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_used_amount_check,
+    ADD CONSTRAINT beneficiaries_budget_used_amount_check CHECK (budget_used_amount >= 0),
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_remaining_amount_check,
+    ADD CONSTRAINT beneficiaries_budget_remaining_amount_check CHECK (budget_remaining_amount >= 0),
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_outstanding_amount_check,
+    ADD CONSTRAINT beneficiaries_budget_outstanding_amount_check
+        CHECK (budget_outstanding_amount >= 0 AND budget_outstanding_amount <= 300),
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_carryover_amount_check,
+    ADD CONSTRAINT beneficiaries_budget_carryover_amount_check
+        CHECK (budget_carryover_amount >= 0 AND budget_carryover_amount <= 300);
 
 CREATE UNIQUE INDEX IF NOT EXISTS beneficiaries_profile_id_unique
     ON public.beneficiaries (profile_id)
@@ -686,6 +713,7 @@ CREATE TABLE IF NOT EXISTS public.distribution_transactions (
     distribution_date TIMESTAMPTZ NOT NULL,
     purpose TEXT NOT NULL,
     remarks TEXT,
+    total_value NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (total_value >= 0),
     created_by UUID NOT NULL
         REFERENCES public.profiles(id) ON DELETE RESTRICT,
     dispensed_by_name TEXT,
@@ -701,6 +729,10 @@ ALTER TABLE public.distribution_transactions
 
 ALTER TABLE public.distribution_transactions
     ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ;
+
+ALTER TABLE public.distribution_transactions
+    ADD COLUMN IF NOT EXISTS total_value NUMERIC(10,2) NOT NULL DEFAULT 0
+        CHECK (total_value >= 0);
 
 CREATE TABLE IF NOT EXISTS public.distribution_items (
     distribution_item_id BIGSERIAL PRIMARY KEY,

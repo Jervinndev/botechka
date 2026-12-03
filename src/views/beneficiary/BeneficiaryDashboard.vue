@@ -6,11 +6,9 @@ import BeneficiaryTopActions from '../../components/beneficiary/BeneficiaryTopAc
 import Requestbeneficiarymodal from '../../components/modals/Requestbeneficiarymodal.vue'
 import { getMyBeneficiaryDashboardData } from '../../services/BeneficiaryDashboard.js'
 import { getMyMedicineRequests } from '../../services/MedicineRequests.js'
-import { getMedicines } from '../../services/Fetches.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate } from '../../utils/dates.js'
 
-const med = ref([])
 const requests = ref([])
 const beneficiary = ref(null)
 const history = ref([])
@@ -34,7 +32,6 @@ const filteredHistory = computed(() => {
 })
 
 const requestCount = computed(() => requests.value.length)
-const availableMedicineCount = computed(() => med.value.filter((medicine) => Number(medicine.quantity) > 0).length)
 const statusLabel = computed(() => beneficiary.value?.eligibility || 'Not linked')
 const nextDispensingLabel = computed(() => {
     const date = beneficiary.value?.next_dispensing_date
@@ -59,27 +56,39 @@ function formatDistributionDate(date) {
     return formatDisplayDate(date)
 }
 
+function formatCurrency(value) {
+    return `₱${Number(value || 0).toLocaleString('en-PH', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    })}`
+}
+
 function getTransactionQuantity(transaction) {
     return transaction.distribution_items.reduce((total, item) => total + Number(item.quantity || 0), 0)
+}
+
+function getTransactionValue(transaction) {
+    return transaction.distribution_items.reduce((total, item) => {
+        const returnedValue = (item.distribution_returns || [])
+            .reduce((sum, itemReturn) => sum + Number(itemReturn.beneficiary_credit || 0), 0)
+        return total + Math.max(Number(item.unit_price || 0) * Number(item.quantity || 0) - returnedValue, 0)
+    }, 0)
 }
 
 async function loadDashboard() {
     isLoading.value = true
     fetchError.value = ''
     try {
-        const [medicines, myRequests, dashboardData] = await Promise.all([
-            getMedicines(),
+        const [myRequests, dashboardData] = await Promise.all([
             getMyMedicineRequests(),
             getMyBeneficiaryDashboardData()
         ])
-        med.value = medicines || []
         requests.value = myRequests || []
         beneficiary.value = dashboardData.beneficiary
         history.value = dashboardData.history
     } catch (error) {
         console.error('Error fetching beneficiary dashboard data:', error)
         fetchError.value = error.message || 'Unable to load your dashboard data.'
-        med.value = []
         requests.value = []
         beneficiary.value = null
         history.value = []
@@ -174,9 +183,9 @@ onBeforeUnmount(() => {
                 <BookPlus size="22" class="text-blue-700" />
             </div>
             <div class="relative flex min-w-0 flex-col">
-                <p class="text-xs font-medium text-gray-500 sm:text-sm">Available Medicines</p>
+                <p class="text-xs font-medium text-gray-500 sm:text-sm">Remaining Budget</p>
                 <h1 class="text-lg font-bold text-gray-900 sm:text-2xl">
-                    {{ isLoading ? 'Loading...' : availableMedicineCount.toLocaleString() }}
+                    {{ isLoading ? 'Loading...' : formatCurrency(beneficiary?.budget_remaining_amount) }}
                 </h1>
             </div>
         </div>
@@ -289,6 +298,12 @@ onBeforeUnmount(() => {
 
                 <div class="mt-3 grid grid-cols-2 gap-3">
                     <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Amount</p>
+                        <p class="mt-0.5 text-sm font-medium text-gray-700">
+                            ₱{{ getTransactionValue(transaction).toFixed(2) }}
+                        </p>
+                    </div>
+                    <div>
                         <p class="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Purpose</p>
                         <p class="mt-0.5 text-sm text-gray-700">{{ transaction.purpose || '—' }}</p>
                     </div>
@@ -306,20 +321,21 @@ onBeforeUnmount(() => {
                             <th class="whitespace-nowrap px-4 py-3.5">Date &amp; Time</th>
                             <th class="whitespace-nowrap px-4 py-3.5">Medicines</th>
                             <th class="whitespace-nowrap px-4 py-3.5">Quantity</th>
+                            <th class="whitespace-nowrap px-4 py-3.5">Amount</th>
                             <th class="whitespace-nowrap px-4 py-3.5">Purpose</th>
                             <th class="whitespace-nowrap px-4 py-3.5">Status</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         <tr v-if="isLoading">
-                            <td colspan="6" class="px-4 py-8 text-center text-sm text-gray-500">Loading release
+                            <td colspan="7" class="px-4 py-8 text-center text-sm text-gray-500">Loading release
                                 history...</td>
                         </tr>
                         <tr v-else-if="fetchError">
-                            <td colspan="6" class="px-4 py-8 text-center text-sm text-red-600">{{ fetchError }}</td>
+                            <td colspan="7" class="px-4 py-8 text-center text-sm text-red-600">{{ fetchError }}</td>
                         </tr>
                         <tr v-else-if="!filteredHistory.length">
-                            <td colspan="6" class="px-4 py-8 text-center text-sm text-gray-500">No release history
+                            <td colspan="7" class="px-4 py-8 text-center text-sm text-gray-500">No release history
                                 found.</td>
                         </tr>
                         <tr v-for="transaction in filteredHistory" :key="transaction.distribution_transaction_id"
@@ -340,6 +356,9 @@ onBeforeUnmount(() => {
                             <td class="whitespace-nowrap px-4 py-4 text-sm font-medium text-gray-800">
                                 {{transaction.distribution_items.map(item => `${item.quantity} ${item.unit ||
                                     'units'}`).join(', ')}}
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-4 text-sm font-medium text-gray-800">
+                                ₱{{ getTransactionValue(transaction).toFixed(2) }}
                             </td>
                             <td class="px-4 py-4 text-sm text-gray-700">{{ transaction.purpose || '—' }}</td>
                             <td class="px-4 py-4 text-sm text-gray-700">Dispensed</td>

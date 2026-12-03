@@ -48,6 +48,7 @@ const requestTotal = computed(() => selectedMedicines.value.reduce(
     (total, medicine) => total + Number(medicine.price || 0) * medicine.requestedQuantity,
     0
 ))
+const dispensableBudget = computed(() => Number(allowance.value.dispensable ?? allowance.value.remaining ?? 0))
 
 watch(() => props.IsOpen, async (isOpen) => {
     if (!isOpen) return
@@ -135,8 +136,12 @@ async function submitRequest() {
         errorMessage.value = 'Enter a valid quantity within the available stock for each selected medicine.'
         return
     }
-    if (requestTotal.value > allowance.value.remaining) {
-        errorMessage.value = 'This request exceeds your remaining annual medicine benefit.'
+    if (allowance.value.status === 'Not Eligible') {
+        errorMessage.value = 'Your annual budget and outstanding balance limit have been reached.'
+        return
+    }
+    if (requestTotal.value > dispensableBudget.value) {
+        errorMessage.value = 'This request exceeds your remaining budget and allowable outstanding balance.'
         return
     }
     if (!prescriptionFile.value) {
@@ -236,7 +241,7 @@ async function submitRequest() {
                         </label>
                     </div>
                     <div class="flex justify-between text-xs text-gray-600">
-                        <span>Annual benefit remaining: ₱{{ Number(allowance.remaining).toFixed(2) }}</span>
+                        <span>Remaining budget: ₱{{ Number(allowance.remaining).toFixed(2) }}</span>
                         <span>Request total: ₱{{ requestTotal.toFixed(2) }}</span>
                     </div>
                     <p v-if="!loading && !medicines.length" class="text-[11px] text-gray-500">No medicines are currently available.</p>

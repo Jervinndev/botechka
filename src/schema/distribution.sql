@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS public.distribution_transactions (
     distribution_date TIMESTAMPTZ NOT NULL,
     purpose TEXT NOT NULL,
     remarks TEXT,
+    total_value NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (total_value >= 0),
     created_by UUID NOT NULL
         REFERENCES public.profiles(id) ON DELETE RESTRICT,
     dispensed_by_name TEXT,
@@ -43,6 +44,10 @@ ALTER TABLE public.distribution_transactions
 
 ALTER TABLE public.distribution_transactions
     ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ;
+
+ALTER TABLE public.distribution_transactions
+    ADD COLUMN IF NOT EXISTS total_value NUMERIC(10,2) NOT NULL DEFAULT 0
+        CHECK (total_value >= 0);
 
 CREATE TABLE IF NOT EXISTS public.distribution_items (
     distribution_item_id BIGSERIAL PRIMARY KEY,
