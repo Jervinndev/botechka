@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Bell, Check, ChevronDown, LogOut, Settings, X } from '@lucide/vue'
 import { useRouter } from 'vue-router'
 import { getMyProfile, signOutUser } from '../../services/Authservices'
 import { supabase } from '../../supabase/supabase'
 import { formatDisplayDate } from '../../utils/dates.js'
+import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '../../utils/expiryAlerts.js'
 
 const router = useRouter()
 const profile = ref(null)
@@ -16,7 +17,7 @@ const profileError = ref('')
 const actionError = ref('')
 const isLoadingNotifications = ref(false)
 const isSigningOut = ref(false)
-const expiryAlertDays = ref(30)
+const expiryAlertDays = ref(DEFAULT_EXPIRATION_ALERT_DAYS)
 const notificationPreferences = ref({
     inventory: true,
     requests: true,
@@ -61,7 +62,9 @@ function readPreferences() {
         unreadIds.value = Array.isArray(reads) ? reads : []
         const config = JSON.parse(localStorage.getItem('botechka_configuration') || '{}')
         const expiryDays = Number(config.expiryAlertDays)
-        expiryAlertDays.value = Number.isFinite(expiryDays) ? Math.max(0, expiryDays) : 30
+        expiryAlertDays.value = Number.isFinite(expiryDays)
+            ? Math.max(0, expiryDays)
+            : DEFAULT_EXPIRATION_ALERT_DAYS
         const savedPreferences = JSON.parse(localStorage.getItem('botechka_notification_preferences') || '{}')
         notificationPreferences.value = { ...notificationPreferences.value, ...savedPreferences }
     } catch (error) {
@@ -76,7 +79,7 @@ async function loadNotifications() {
     try {
         const [medicinesResult, requestsResult, distributionsResult] = await Promise.all([
             notificationPreferences.value.inventory ? supabase.from('medicines')
-                .select('id, medicine_name, quantity, restock_level, expiration_date, created_at')
+                .select('*')
                 .is('archived_at', null) : Promise.resolve({ data: [], error: null }),
             notificationPreferences.value.requests ? supabase.from('medicine_requests')
                 .select('request_id, medicine_name, status, created_at')
@@ -106,7 +109,7 @@ async function loadNotifications() {
             if (medicine.expiration_date) {
                 const expiry = new Date(`${medicine.expiration_date}T00:00:00`)
                 const expiryLimit = new Date()
-                expiryLimit.setDate(expiryLimit.getDate() + expiryAlertDays.value)
+                expiryLimit.setDate(expiryLimit.getDate() + getMedicineExpirationAlertDays(medicine, expiryAlertDays.value))
                 if (!Number.isNaN(expiry.getTime()) && expiry <= expiryLimit) {
                     const expired = expiry < new Date()
                     items.push({
@@ -176,8 +179,14 @@ function formatDate(value) {
     return formatDisplayDate(value)
 }
 
+function handleConfigurationUpdated() {
+    readPreferences()
+    if (activePanel.value === 'notifications') loadNotifications()
+}
+
 onMounted(async () => {
     readPreferences()
+    window.addEventListener('botechka:configuration-updated', handleConfigurationUpdated)
     const result = await getMyProfile()
     if (!result.success) {
         console.error('Unable to load admin profile:', result.error)
@@ -185,6 +194,10 @@ onMounted(async () => {
         return
     }
     profile.value = result.data
+})
+
+onUnmounted(() => {
+    window.removeEventListener('botechka:configuration-updated', handleConfigurationUpdated)
 })
 </script>
 
