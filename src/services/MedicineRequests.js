@@ -93,6 +93,21 @@ export async function getAllMedicineRequests() {
     return (data || []).map(withRequestItems)
 }
 
+export async function getActiveMedicineRequestsForBeneficiary(requesterId) {
+    if (!requesterId) throw new Error('Choose a beneficiary with a linked account to check existing requests.')
+
+    const { data, error } = await supabase
+        .from('medicine_requests')
+        .select(requestFields)
+        .eq('requester_id', requesterId)
+        .in('status', ['pending', 'approved', 'ready_to_dispense'])
+        .order('created_at', { ascending: false })
+
+    if (error) throw new Error(error.message)
+
+    return (data || []).map(withRequestItems)
+}
+
 export async function submitMedicineRequest({ items, purpose, beneficiaryType, prescriptionFile }) {
     const { data: { user }, error: authError } = await supabase.auth.getUser()
 
