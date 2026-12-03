@@ -2251,6 +2251,13 @@ ALTER TABLE public.distribution_transactions
     ADD COLUMN IF NOT EXISTS dispensed_by_name TEXT,
     ADD COLUMN IF NOT EXISTS dispensed_by_role TEXT;
 
+ALTER TABLE public.distribution_transactions
+    ADD COLUMN IF NOT EXISTS benefit_requester_id UUID
+        REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    ADD COLUMN IF NOT EXISTS benefit_year INTEGER,
+    ADD COLUMN IF NOT EXISTS benefit_charged_amount NUMERIC(10,2) NOT NULL DEFAULT 0
+        CHECK (benefit_charged_amount >= 0);
+
 CREATE UNIQUE INDEX IF NOT EXISTS distribution_transactions_request_unique
     ON public.distribution_transactions (medicine_request_id)
     WHERE medicine_request_id IS NOT NULL;
@@ -2401,6 +2408,12 @@ BEGIN
         END IF;
     ELSE
         v_year := EXTRACT(YEAR FROM timezone('Asia/Manila', p_distribution_date))::INTEGER;
+        PERFORM medicine.id
+          FROM jsonb_to_recordset(p_items) AS requested(medicine_id UUID, quantity INTEGER)
+          JOIN public.medicines AS medicine ON medicine.id = requested.medicine_id
+         ORDER BY medicine.id
+         FOR UPDATE OF medicine;
+
         SELECT COALESCE(SUM(medicine.price * requested.quantity), 0)
           INTO v_total
           FROM jsonb_to_recordset(p_items) AS requested(medicine_id UUID, quantity INTEGER)
@@ -2455,6 +2468,17 @@ BEGIN
            SET status = 'completed',
                fulfilled_at = NOW()
          WHERE request_id = p_medicine_request_id;
+
+        IF v_request.budget_reserved AND v_request.benefit_year IS NOT NULL THEN
+            SELECT COALESCE(SUM(item.unit_price * item.quantity), 0)
+              INTO v_total
+              FROM public.medicine_request_items AS item
+             WHERE item.request_id = p_medicine_request_id;
+            v_year := v_request.benefit_year;
+        ELSE
+            v_total := 0;
+            v_year := NULL;
+        END IF;
     ELSE
         UPDATE public.distribution_items AS distribution_item
            SET unit_price = medicine.price
@@ -2462,6 +2486,12 @@ BEGIN
          WHERE distribution_item.distribution_transaction_id = v_transaction_id
            AND medicine.id = distribution_item.medicine_id;
     END IF;
+
+    UPDATE public.distribution_transactions
+       SET benefit_requester_id = CASE WHEN v_total > 0 THEN v_beneficiary.profile_id END,
+           benefit_year = CASE WHEN v_total > 0 THEN v_year END,
+           benefit_charged_amount = v_total
+     WHERE distribution_transaction_id = v_transaction_id;
 
     RETURN v_transaction_id;
 END;
@@ -2486,12 +2516,16 @@ AS $$
 DECLARE
     v_user_id UUID := auth.uid();
     v_transaction public.distribution_transactions%ROWTYPE;
-    v_beneficiary_profile UUID;
+    v_benefit_requester UUID;
     v_benefit_year INTEGER;
+    v_original_charge NUMERIC(10,2);
+    v_remaining_credit NUMERIC(10,2);
     v_item RECORD;
     v_seen_count INTEGER := 0;
     v_item_count INTEGER;
     v_credit NUMERIC(10,2);
+    v_budget_credit NUMERIC(10,2);
+    v_updated_count INTEGER;
 BEGIN
     IF v_user_id IS NULL OR NOT public.is_current_user_staff() THEN
         RAISE EXCEPTION 'Only signed-in staff can verify returned medicines.';
@@ -2524,18 +2558,38 @@ BEGIN
         RAISE EXCEPTION 'This distribution cannot be returned.';
     END IF;
 
-    SELECT beneficiary.profile_id
-      INTO v_beneficiary_profile
-      FROM public.beneficiaries AS beneficiary
-     WHERE beneficiary.beneficiary_id = v_transaction.beneficiary_id;
+    v_benefit_requester := v_transaction.benefit_requester_id;
+    v_benefit_year := v_transaction.benefit_year;
+    v_original_charge := v_transaction.benefit_charged_amount;
 
-    IF v_transaction.medicine_request_id IS NOT NULL THEN
-        SELECT request.benefit_year
-          INTO v_benefit_year
+    IF v_benefit_requester IS NULL
+       AND v_transaction.medicine_request_id IS NOT NULL THEN
+        SELECT request.requester_id,
+               request.benefit_year,
+               CASE WHEN request.budget_reserved
+                    THEN COALESCE(SUM(request_item.unit_price * request_item.quantity), 0)
+                    ELSE 0
+               END
+          INTO v_benefit_requester, v_benefit_year, v_original_charge
           FROM public.medicine_requests AS request
-         WHERE request.request_id = v_transaction.medicine_request_id;
-    ELSE
-        v_benefit_year := EXTRACT(YEAR FROM timezone('Asia/Manila', v_transaction.distribution_date))::INTEGER;
+          LEFT JOIN public.medicine_request_items AS request_item
+            ON request_item.request_id = request.request_id
+         WHERE request.request_id = v_transaction.medicine_request_id
+         GROUP BY request.requester_id, request.benefit_year, request.budget_reserved;
+    END IF;
+
+    v_remaining_credit := GREATEST(
+        COALESCE(v_original_charge, 0) - COALESCE((
+            SELECT SUM(prior_return.beneficiary_credit)
+              FROM public.distribution_returns AS prior_return
+             WHERE prior_return.distribution_transaction_id = p_distribution_transaction_id
+        ), 0),
+        0
+    );
+
+    IF v_original_charge > 0
+       AND (v_benefit_requester IS NULL OR v_benefit_year IS NULL) THEN
+        RAISE EXCEPTION 'The original annual-benefit charge could not be identified for this return.';
     END IF;
 
     FOR v_item IN
@@ -2565,6 +2619,27 @@ BEGIN
         END IF;
 
         v_credit := v_item.unit_price * v_item.return_quantity;
+        v_budget_credit := 0;
+
+        IF v_credit > 0 AND v_benefit_requester IS NOT NULL AND v_benefit_year IS NOT NULL THEN
+            IF v_credit > v_remaining_credit THEN
+                RAISE EXCEPTION 'Return value exceeds the remaining annual-benefit charge for this distribution.';
+            END IF;
+
+            UPDATE public.beneficiary_annual_benefits
+               SET used_amount = used_amount - v_credit,
+                   updated_at = NOW()
+             WHERE requester_id = v_benefit_requester
+               AND benefit_year = v_benefit_year
+               AND used_amount >= v_credit;
+            GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+            IF v_updated_count <> 1 THEN
+                RAISE EXCEPTION 'The annual-benefit balance no longer contains the amount charged for this return.';
+            END IF;
+
+            v_budget_credit := v_credit;
+            v_remaining_credit := v_remaining_credit - v_credit;
+        END IF;
 
         IF v_item.medicine_condition = 'Good' THEN
             UPDATE public.medicines
@@ -2582,17 +2657,9 @@ BEGIN
             v_item.return_quantity,
             v_item.medicine_condition,
             CASE WHEN v_item.medicine_condition = 'Good' THEN v_item.return_quantity ELSE 0 END,
-            v_credit,
+            v_budget_credit,
             v_user_id
         );
-
-        IF v_credit > 0 AND v_beneficiary_profile IS NOT NULL AND v_benefit_year IS NOT NULL THEN
-            UPDATE public.beneficiary_annual_benefits
-               SET used_amount = GREATEST(used_amount - v_credit, 0),
-                   updated_at = NOW()
-             WHERE requester_id = v_beneficiary_profile
-               AND benefit_year = v_benefit_year;
-        END IF;
     END LOOP;
 
     IF v_seen_count <> v_item_count THEN
@@ -2670,6 +2737,7 @@ DECLARE
     v_profile_id UUID;
     v_benefit_year INTEGER;
     v_credit NUMERIC(10,2);
+    v_updated_count INTEGER;
 BEGIN
     SELECT * INTO v_transaction
       FROM public.distribution_transactions
@@ -2685,30 +2753,39 @@ BEGIN
         RAISE EXCEPTION 'A distribution with recorded returns cannot be voided.';
     END IF;
 
-    SELECT beneficiary.profile_id
-      INTO v_profile_id
-      FROM public.beneficiaries AS beneficiary
-     WHERE beneficiary.beneficiary_id = v_transaction.beneficiary_id;
-    IF v_transaction.medicine_request_id IS NOT NULL THEN
-        SELECT request.benefit_year INTO v_benefit_year
+    v_profile_id := v_transaction.benefit_requester_id;
+    v_benefit_year := v_transaction.benefit_year;
+    v_credit := v_transaction.benefit_charged_amount;
+
+    IF v_profile_id IS NULL
+       AND v_transaction.medicine_request_id IS NOT NULL THEN
+        SELECT request.requester_id,
+               request.benefit_year,
+               CASE WHEN request.budget_reserved
+                    THEN COALESCE(SUM(request_item.unit_price * request_item.quantity), 0)
+                    ELSE 0
+               END
+          INTO v_profile_id, v_benefit_year, v_credit
           FROM public.medicine_requests AS request
-         WHERE request.request_id = v_transaction.medicine_request_id;
-    ELSE
-        v_benefit_year := EXTRACT(YEAR FROM timezone('Asia/Manila', v_transaction.distribution_date))::INTEGER;
+          LEFT JOIN public.medicine_request_items AS request_item
+            ON request_item.request_id = request.request_id
+         WHERE request.request_id = v_transaction.medicine_request_id
+         GROUP BY request.requester_id, request.benefit_year, request.budget_reserved;
     END IF;
-    SELECT COALESCE(SUM(item.unit_price * item.quantity), 0)
-      INTO v_credit
-      FROM public.distribution_items AS item
-     WHERE item.distribution_transaction_id = p_distribution_transaction_id;
 
     PERFORM public.void_distribution_transaction(p_distribution_transaction_id);
 
-    IF v_profile_id IS NOT NULL AND v_benefit_year IS NOT NULL THEN
+    IF v_credit > 0 AND v_profile_id IS NOT NULL AND v_benefit_year IS NOT NULL THEN
         UPDATE public.beneficiary_annual_benefits
-           SET used_amount = GREATEST(used_amount - v_credit, 0),
+           SET used_amount = used_amount - v_credit,
                updated_at = NOW()
          WHERE requester_id = v_profile_id
-           AND benefit_year = v_benefit_year;
+           AND benefit_year = v_benefit_year
+           AND used_amount >= v_credit;
+        GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+        IF v_updated_count <> 1 THEN
+            RAISE EXCEPTION 'The annual-benefit balance no longer contains the amount charged for this distribution.';
+        END IF;
     END IF;
     RETURN p_distribution_transaction_id;
 END;
