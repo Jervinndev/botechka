@@ -51,7 +51,6 @@ const isBeneficiarySearchFocused = ref(false)
 const selectedPurposeId = ref('')
 const activeMedicineRequest = ref(null)
 const activeBeneficiaryRequests = ref([])
-const activeRequestsLoading = ref(false)
 const activeRequestsError = ref('')
 const activeRequestsFetchId = ref(0)
 const isConfirmDispenseOpen = ref(false)
@@ -99,12 +98,6 @@ const activeRequestItems = computed(() => activeBeneficiaryRequests.value.flatMa
         status: request.status
     }))
 ))
-const activeRequestMedicineIds = computed(() => new Set(
-    activeRequestItems.value.map((item) => item.medicine_id).filter(Boolean)
-))
-const blockedMedicineIds = computed(() => activeMedicineRequest.value
-    ? []
-    : [...activeRequestMedicineIds.value])
 const dispensedByName = computed(() => {
     const name = [
         dispenserProfile.value?.fname,
@@ -196,7 +189,6 @@ function handleBeneficiarySearchInput() {
     activeMedicineRequest.value = null
     selectedMedicines.value = []
     activeBeneficiaryRequests.value = []
-    activeRequestsLoading.value = false
     activeRequestsError.value = ''
     IsmodalOpen.value = false
 }
@@ -204,14 +196,12 @@ function handleBeneficiarySearchInput() {
 async function fetchActiveRequestsForBeneficiary(beneficiary) {
     const fetchId = ++activeRequestsFetchId.value
     activeBeneficiaryRequests.value = []
-    activeRequestsLoading.value = false
     activeRequestsError.value = ''
     if (!beneficiary?.profile_id) {
         activeRequestsError.value = 'This beneficiary has no linked account, so existing medicine requests cannot be checked.'
         return
     }
 
-    activeRequestsLoading.value = true
     try {
         const requests = await getActiveMedicineRequestsForBeneficiary(beneficiary.profile_id)
         if (fetchId !== activeRequestsFetchId.value
@@ -221,10 +211,6 @@ async function fetchActiveRequestsForBeneficiary(beneficiary) {
         if (fetchId !== activeRequestsFetchId.value) return
         console.error('Unable to check active medicine requests for beneficiary:', error)
         activeRequestsError.value = error.message || 'Unable to check this beneficiary’s active medicine requests.'
-    } finally {
-        if (fetchId === activeRequestsFetchId.value) {
-            activeRequestsLoading.value = false
-        }
     }
 }
 
@@ -466,7 +452,6 @@ async function fetchTransactions() {
 function addMedicines(medicines) {
     if (activeMedicineRequest.value) return
     for (const medicine of medicines) {
-        if (activeRequestMedicineIds.value.has(medicine.id)) continue
         const existingMedicine = selectedMedicines.value.find((item) => item.id === medicine.id)
         if (!existingMedicine && medicine.stock > 0) selectedMedicines.value.push({ ...medicine, quantity: 1 })
     }
@@ -509,7 +494,6 @@ function clearDistributionForm() {
     selectedPurposeId.value = ''
     activeMedicineRequest.value = null
     activeBeneficiaryRequests.value = []
-    activeRequestsLoading.value = false
     activeRequestsError.value = ''
     IsmodalOpen.value = false
     selectedMedicines.value = []
@@ -523,19 +507,6 @@ function clearDistributionForm() {
     }
 }
 
-async function getActiveRequestConflictMessage() {
-    if (activeMedicineRequest.value) return ''
-
-    await fetchActiveRequestsForBeneficiary(selectedBeneficiary.value)
-    if (activeRequestsError.value) return activeRequestsError.value
-
-    const duplicateItems = selectedMedicines.value.filter((medicine) =>
-        activeRequestMedicineIds.value.has(medicine.id))
-    return duplicateItems.length
-        ? `This beneficiary already has an active request for ${duplicateItems.map((item) => item.name).join(', ')}. Select the approved request to dispense those medicines.`
-        : ''
-}
-
 async function prepareDispense() {
     alertMessage.value = ''
     successMessage.value = ''
@@ -546,12 +517,6 @@ async function prepareDispense() {
     }
 
     try {
-        const conflictMessage = await getActiveRequestConflictMessage()
-        if (conflictMessage) {
-            alertMessage.value = conflictMessage
-            return
-        }
-
         const currentMedicines = await getMedicines()
         for (const medicine of selectedMedicines.value) {
             const currentMedicine = currentMedicines.find((item) => item.id === medicine.id)
@@ -577,13 +542,6 @@ async function confirmDispense() {
     isDispensing.value = true
     alertMessage.value = ''
     try {
-        const conflictMessage = await getActiveRequestConflictMessage()
-        if (conflictMessage) {
-            alertMessage.value = conflictMessage
-            isConfirmDispenseOpen.value = false
-            return
-        }
-
         await dispenseDistribution({
             beneficiaryId: selectedBeneficiaryId.value,
             distributionDate: new Date().toISOString(),
@@ -697,18 +655,11 @@ watch(() => route.query.requestId, (requestId) => {
                         <p v-if="selectedBeneficiary" class="mt-2 text-xs text-emerald-700">
                             Selected: {{ getBeneficiaryName(selectedBeneficiary) }}
                         </p>
-                        <div v-if="selectedBeneficiary" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                            <p class="text-sm font-semibold text-amber-900">
-                                {{ activeRequestItems.length ? 'Existing Medicine Requests Found' : 'Existing Medicine Requests' }}
-                            </p>
-                            <p v-if="activeRequestsLoading" class="mt-1 text-xs text-amber-800">Checking active requests...</p>
-                            <p v-else-if="activeRequestsError" role="alert" class="mt-1 text-xs text-red-700">
-                                {{ activeRequestsError }}
-                            </p>
-                            <p v-else-if="!activeRequestItems.length" class="mt-1 text-xs text-amber-800">
-                                No active medicine requests found for this beneficiary.
-                            </p>
-                            <div v-else class="mt-2 overflow-x-auto">
+                        <p v-if="selectedBeneficiary && activeRequestsError" role="alert"
+                            class="mt-2 text-xs text-red-700">{{ activeRequestsError }}</p>
+                        <div v-if="activeRequestItems.length" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                            <p class="text-sm font-semibold text-amber-900">Existing Medicine Requests Found</p>
+                            <div class="mt-2 overflow-x-auto">
                                 <table class="w-full min-w-[420px] text-left text-xs text-amber-950">
                                     <thead>
                                         <tr class="border-b border-amber-200">
@@ -778,15 +729,15 @@ watch(() => route.query.requestId, (requestId) => {
                         <div class="flex justify-between items-center gap-2">
                             <h2 class="text-sm font-medium text-gray-700">Medicines</h2>
                             <button type="button" @click="IsmodalOpen = true"
-                                :disabled="Boolean(activeMedicineRequest) || activeRequestsLoading || Boolean(activeRequestsError) || !selectedBeneficiary"
-                                :class="{ 'cursor-not-allowed opacity-50': activeMedicineRequest || activeRequestsLoading || activeRequestsError || !selectedBeneficiary }"
+                                :disabled="Boolean(activeMedicineRequest)"
+                                :class="{ 'cursor-not-allowed opacity-50': activeMedicineRequest }"
                                 class="flex items-center justify-center gap-2 rounded-md bg-blue-700 p-2 px-4 text-sm text-white transition hover:bg-blue-800 whitespace-nowrap">
                                 Add Item
                             </button>
                         </div>
                         <button type="button" @click="IsmodalOpen = true"
-                            :disabled="Boolean(activeMedicineRequest) || activeRequestsLoading || Boolean(activeRequestsError) || !selectedBeneficiary"
-                            :class="{ 'cursor-not-allowed opacity-50': activeMedicineRequest || activeRequestsLoading || activeRequestsError || !selectedBeneficiary }"
+                            :disabled="Boolean(activeMedicineRequest)"
+                            :class="{ 'cursor-not-allowed opacity-50': activeMedicineRequest }"
                             class="mt-3 flex w-full items-center justify-between rounded-xl border border-black/10 bg-white p-2.5 text-left text-sm text-gray-600 transition hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100">
                             <span>{{ selectedMedicines.length ? `${selectedMedicines.length} medicine(s) selected` :
                                 'Select Medicine' }}</span>
@@ -1126,8 +1077,7 @@ watch(() => route.query.requestId, (requestId) => {
     </section>
 
 
-    <Selectmedicines :IsOpen="IsmodalOpen" :blocked-medicine-ids="blockedMedicineIds"
-        @close="IsmodalOpen = false" @select="addMedicines" />
+    <Selectmedicines :IsOpen="IsmodalOpen" @close="IsmodalOpen = false" @select="addMedicines" />
     <Addnewpurpose :IsOpen="Isaddpurposeopen" @close="Isaddpurposeopen = false" @saved="handlePurposeSaved" />
     <AddNewBeneficiary :IsOpen="IsbeneficiaryOpen" @close="IsbeneficiaryOpen = false" @saved="handleBeneficiarySaved" />
 

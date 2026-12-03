@@ -5,11 +5,7 @@ import { getMedicines } from '../../services/Fetches'
 import { formatMedicineSpec } from '../../utils/medicineSpec.js'
 
 const props = defineProps({
-    IsOpen: Boolean,
-    blockedMedicineIds: {
-        type: Array,
-        default: () => []
-    }
+    IsOpen: Boolean
 })
 
 const emit = defineEmits(['close', 'select'])
@@ -40,8 +36,7 @@ const filteredMedicines = computed(() => {
         return matchesQuery && matchesCategory
     })
 })
-const selectableMedicines = computed(() => filteredMedicines.value.filter((medicine) =>
-    medicine.stock > 0 && !props.blockedMedicineIds.includes(medicine.id)))
+const selectableMedicines = computed(() => filteredMedicines.value.filter((medicine) => medicine.stock > 0))
 const selectedCount = computed(() => selectedIds.value.length)
 const allVisibleSelected = computed(() => selectableMedicines.value.length > 0
     && selectableMedicines.value.every((medicine) => selectedIds.value.includes(medicine.id)))
@@ -88,7 +83,6 @@ watch(() => props.IsOpen, async (isOpen) => {
 })
 
 function toggleMedicine(medicineId) {
-    if (props.blockedMedicineIds.includes(medicineId)) return
     selectedIds.value = selectedIds.value.includes(medicineId)
         ? selectedIds.value.filter((id) => id !== medicineId)
         : [...selectedIds.value, medicineId]
@@ -107,8 +101,7 @@ function clearFilters() {
 }
 
 function addSelectedMedicines() {
-    const selectedMedicines = medicines.value.filter((medicine) =>
-        selectedIds.value.includes(medicine.id) && !props.blockedMedicineIds.includes(medicine.id))
+    const selectedMedicines = medicines.value.filter((medicine) => selectedIds.value.includes(medicine.id))
     if (selectedMedicines.length === 0) return
 
     emit('select', selectedMedicines)
@@ -221,11 +214,10 @@ function addSelectedMedicines() {
                         <tbody class="divide-y divide-gray-100 text-sm">
                             <tr v-for="medicine in filteredMedicines" :key="medicine.id"
                                 class="transition-colors odd:bg-white even:bg-gray-50 hover:bg-blue-50"
-                                :class="{ 'opacity-50': medicine.stock === 0 || blockedMedicineIds.includes(medicine.id) }">
+                                :class="{ 'opacity-50': medicine.stock === 0 }">
                                 <td class="px-3 py-3">
                                     <input type="checkbox" :checked="selectedIds.includes(medicine.id)"
-                                        :disabled="medicine.stock === 0 || blockedMedicineIds.includes(medicine.id)"
-                                        @change="toggleMedicine(medicine.id)"
+                                        :disabled="medicine.stock === 0" @change="toggleMedicine(medicine.id)"
                                         class="h-[17px] w-[17px] rounded border-slate-300 accent-blue-700" />
                                 </td>
                                 <td class="px-3 py-3">
@@ -236,9 +228,6 @@ function addSelectedMedicines() {
                                 <td class="px-3 py-3">
                                     <p class="text-sm font-semibold text-slate-800">{{ medicine.name }}</p>
                                     <p class="mt-0.5 text-xs text-slate-500">{{ medicine.medicineId || 'N/A' }}</p>
-                                    <p v-if="blockedMedicineIds.includes(medicine.id)" class="mt-1 text-xs font-medium text-amber-700">
-                                        Active request exists · use request dispensing
-                                    </p>
                                 </td>
                                 <td class="px-3 py-3">
                                     <span
