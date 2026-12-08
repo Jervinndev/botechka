@@ -2,7 +2,7 @@
 
 ## Supabase database setup
 
-Run [`src/schema/botechka_complete.sql`](./src/schema/botechka_complete.sql) in the Supabase SQL Editor. It combines the required schema, access policies, database functions, storage buckets, audit trail, annual beneficiary benefits, and backup/recovery setup in dependency order. It expects Supabase's standard `auth` and `storage` schemas.
+Run [`src/schema/botechka_complete.sql`](./src/schema/botechka_complete.sql) in the Supabase SQL Editor. It combines the required schema, access policies, database functions, storage buckets, audit trail, annual beneficiary benefits, and backup/recovery setup in dependency order. Then run [`src/schema/beneficiary_account_sync.sql`](./src/schema/beneficiary_account_sync.sql) to add beneficiary-account linking, profile completion policies, missing-record recovery, and legacy-account backfill. These scripts expect Supabase's standard `auth` and `storage` schemas.
 
 The script is safe to rerun for its supported schema changes. Take a database backup before applying it to an existing deployment and review any SQL Editor errors before using the updated application.
 

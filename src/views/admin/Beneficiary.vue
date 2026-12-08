@@ -1,9 +1,10 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { Pencil, Eye, Archive, RotateCcw, X } from '@lucide/vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { Pencil, Eye, Archive, RotateCcw, X, Check, Trash2 } from '@lucide/vue'
 import Addnewbeneficiary from '../../components/modals/AddNewBeneficiary.vue'
-import { getBeneficiaries } from '../../services/Beneficiaries'
+import { deleteBeneficiary, getBeneficiaries, setBeneficiaryEligibility } from '../../services/Beneficiaries'
 import { setRecordArchived } from '../../services/Archive'
+import { supabase } from '../../supabase/supabase'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import TablePagination from '../../components/TablePagination.vue'
 import { usePagination } from '../../composable/usePagination.js'
@@ -32,7 +33,7 @@ const filteredBeneficiaries = computed(() => {
             beneficiary.barangay,
             beneficiary.eligibility,
             beneficiary.beneficiary_type
-        ].some((value) => value?.toLowerCase().includes(query))
+        ].some((value) => String(value ?? '').toLowerCase().includes(query))
         const matchesType = selectedType.value === 'All'
             || beneficiary.beneficiary_type?.toLowerCase() === selectedType.value.toLowerCase()
 
@@ -67,6 +68,38 @@ async function archiveBeneficiary(beneficiary) {
     } catch (error) {
         console.error('Unable to archive beneficiary:', error)
         errorMessage.value = error.message || 'Unable to archive this beneficiary.'
+    }
+}
+
+async function updateEligibility(beneficiary, eligibility) {
+    errorMessage.value = ''
+    try {
+        const result = await setBeneficiaryEligibility(beneficiary.beneficiary_id, eligibility)
+        if (result.error) throw result.error
+        if (selectedBeneficiary.value?.beneficiary_id === beneficiary.beneficiary_id) {
+            selectedBeneficiary.value = result.data
+        }
+        await fetchBeneficiaries()
+    } catch (error) {
+        console.error(`Unable to ${eligibility.toLowerCase()} beneficiary:`, error)
+        errorMessage.value = error.message || 'Unable to update beneficiary eligibility.'
+    }
+}
+
+async function removeBeneficiary(beneficiary) {
+    if (!window.confirm(`Permanently delete ${getFullName(beneficiary)}? This cannot be undone.`)) return
+
+    errorMessage.value = ''
+    try {
+        const result = await deleteBeneficiary(beneficiary.beneficiary_id)
+        if (result.error) throw result.error
+        if (selectedBeneficiary.value?.beneficiary_id === beneficiary.beneficiary_id) {
+            selectedBeneficiary.value = null
+        }
+        await fetchBeneficiaries()
+    } catch (error) {
+        console.error('Unable to delete beneficiary:', error)
+        errorMessage.value = error.message || 'Unable to delete this beneficiary.'
     }
 }
 
@@ -106,7 +139,19 @@ function formatDate(date) {
     return formatDisplayDate(date)
 }
 
-onMounted(fetchBeneficiaries)
+let beneficiariesChannel
+
+onMounted(() => {
+    fetchBeneficiaries()
+    beneficiariesChannel = supabase
+        .channel('beneficiaries-management')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'beneficiaries' }, fetchBeneficiaries)
+        .subscribe()
+})
+
+onUnmounted(() => {
+    if (beneficiariesChannel) supabase.removeChannel(beneficiariesChannel)
+})
 </script>
 
 <template>
@@ -189,8 +234,12 @@ onMounted(fetchBeneficiaries)
                             <td class="whitespace-nowrap p-3 text-sm text-gray-500">{{
                                 formatDate(beneficiary.registration_date) }}</td>
                             <td class="p-3">
-                                <span
-                                    class="inline-flex whitespace-nowrap rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">
+                                <span class="inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium"
+                                    :class="{
+                                        'bg-green-100 text-green-700': beneficiary.eligibility?.toLowerCase() === 'approved',
+                                        'bg-red-100 text-red-700': beneficiary.eligibility?.toLowerCase() === 'rejected',
+                                        'bg-amber-100 text-amber-700': !['approved', 'rejected'].includes(beneficiary.eligibility?.toLowerCase())
+                                    }">
                                     {{ beneficiary.eligibility || '—' }}
                                 </span>
                             </td>
@@ -207,6 +256,20 @@ onMounted(fetchBeneficiaries)
                                     <button title="Archive" @click="archiveBeneficiary(beneficiary)"
                                         class="rounded-lg border border-gray-300 p-1.5 text-gray-500 transition hover:bg-gray-100">
                                         <Archive size="18" />
+                                    </button>
+                                    <button v-if="beneficiary.eligibility?.toLowerCase() !== 'approved'"
+                                        title="Approve" @click="updateEligibility(beneficiary, 'Approved')"
+                                        class="rounded-lg border border-green-200 p-1.5 text-green-700 transition hover:bg-green-50">
+                                        <Check size="18" />
+                                    </button>
+                                    <button v-if="beneficiary.eligibility?.toLowerCase() !== 'rejected'"
+                                        title="Reject" @click="updateEligibility(beneficiary, 'Rejected')"
+                                        class="rounded-lg border border-red-200 p-1.5 text-red-700 transition hover:bg-red-50">
+                                        <X size="18" />
+                                    </button>
+                                    <button title="Delete" @click="removeBeneficiary(beneficiary)"
+                                        class="rounded-lg border border-red-200 p-1.5 text-red-700 transition hover:bg-red-50">
+                                        <Trash2 size="18" />
                                     </button>
                                 </div>
                             </td>
@@ -248,6 +311,10 @@ onMounted(fetchBeneficiaries)
                     <dd class="mt-1 text-sm font-medium">{{ selectedBeneficiary.beneficiary_type || '—' }}</dd>
                 </div>
                 <div>
+                    <dt class="text-xs text-gray-500">Eligibility</dt>
+                    <dd class="mt-1 text-sm font-medium">{{ selectedBeneficiary.eligibility || 'Pending' }}</dd>
+                </div>
+                <div>
                     <dt class="text-xs text-gray-500">Birth date</dt>
                     <dd class="mt-1 text-sm font-medium">{{ formatDate(selectedBeneficiary.birth_date) }}</dd>
                 </div>
@@ -268,6 +335,18 @@ onMounted(fetchBeneficiaries)
                     <dd class="mt-1 text-sm font-medium">{{ selectedBeneficiary.address || '—' }}</dd>
                 </div>
             </dl>
+            <div class="mt-6 flex flex-wrap justify-end gap-2">
+                <button v-if="selectedBeneficiary.eligibility?.toLowerCase() !== 'approved'" type="button"
+                    @click="updateEligibility(selectedBeneficiary, 'Approved')"
+                    class="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800">
+                    Approve
+                </button>
+                <button v-if="selectedBeneficiary.eligibility?.toLowerCase() !== 'rejected'" type="button"
+                    @click="updateEligibility(selectedBeneficiary, 'Rejected')"
+                    class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800">
+                    Reject
+                </button>
+            </div>
         </section>
     </div>
 </template>

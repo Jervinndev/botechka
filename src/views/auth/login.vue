@@ -2,7 +2,7 @@
 import { Eye, EyeOff, MoveLeft } from '@lucide/vue'
 import botikaLogo from '../../assets/BotikaWHITE-B0wYbg7D.png'
 import botikaBackground from '../../assets/Botikangbayan.jpg'
-import { loginUser, getMyProfile } from '../../services/Authservices';
+import { loginUser, getMyBeneficiary, getMyProfile } from '../../services/Authservices';
 import { useRouter } from 'vue-router';
 import { onMounted, ref } from 'vue';
 import LoadingModal from '../../components/modals/loading.vue'
@@ -73,6 +73,21 @@ async function handleSubmit() {
             personnel: '/dashboard',
             admin: '/dashboard',
             super_admin: '/super-admin'
+        }
+
+        if (role === 'beneficiary') {
+            const beneficiaryResult = await getMyBeneficiary()
+            if (!beneficiaryResult.success) {
+                errorMessage.value = beneficiaryResult.error || 'Unable to load beneficiary details.'
+                return
+            }
+
+            const beneficiary = beneficiaryResult.data
+            const profileIncomplete = !beneficiary
+                || !beneficiary.birth_date
+                || !beneficiary.sex
+                || !beneficiary.address
+            if (profileIncomplete) dashboardRoutes.beneficiary = '/beneficiary-settings'
         }
 
         await router.replace(dashboardRoutes[role])
