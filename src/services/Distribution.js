@@ -121,16 +121,13 @@ export async function dispenseDistribution({
         throw new Error('Unable to retrieve dispenser name or role.')
     }
 
-    // Validate selected medicines
+   // Validate selected medicines
     const selectedItems = items.map(item => ({
         medicineId: item.id,
         quantity: Number(item.quantity),
         unit: item.unit ?? null,
         price: Number(item.price ?? item.unit_price ?? 0),
         imageUrl: item.image_url ?? item.medicine_image_url ?? null
-    const selectedItems = items.map(({ id, quantity }) => ({
-        medicineId: id,
-        quantity: Number(quantity)
     }))
 
     if (selectedItems.some(item =>
@@ -147,7 +144,7 @@ export async function dispenseDistribution({
         throw new Error('A medicine can only be listed once in a dispensing transaction.')
     }
 
-    // Call SQL function using its actual 8 parameters
+    // Call SQL function using its parameters
     const { data, error } = await supabase.rpc('dispense_distribution_workflow', {
         p_beneficiary_id: beneficiaryId,
         p_dispenser_id: user.id,
@@ -162,17 +159,8 @@ export async function dispenseDistribution({
             image_url: item.imageUrl
         })),
         p_medicine_request_id: medicineRequestId,
-        p_purpose: purpose
-    const { data, error } = await supabase.rpc('dispense_distribution_workflow', {
-        p_beneficiary_id: beneficiaryId,
-        p_distribution_date: distributionDate,
         p_purpose: purpose,
-        p_items: selectedItems.map(({ medicineId, quantity }) => ({
-            medicine_id: medicineId,
-            quantity
-        })),
-        p_remarks: remarks,
-        p_medicine_request_id: medicineRequestId
+        p_remarks: remarks
     })
 
     if (error) throw new Error(error.message)
