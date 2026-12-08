@@ -8,6 +8,10 @@ const budget = ref(null)
 const isLoading = ref(true)
 const errorMessage = ref('')
 
+const annualBudget = computed(() => Number(budget.value?.limit) || 20000)
+const totalUsed = computed(() => Math.max(0, Number(budget.value?.used) || 0))
+const remainingBudget = computed(() => Math.max(0, annualBudget.value - totalUsed.value))
+const outstandingBalance = computed(() => Math.max(0, totalUsed.value - annualBudget.value))
 const budgetStatus = computed(() => budget.value?.status || 'Normal')
 const isLowBudget = computed(() => budgetStatus.value === 'Low Budget')
 const isNotEligible = computed(() => budgetStatus.value === 'Not Eligible')
@@ -58,7 +62,7 @@ onMounted(loadBudget)
             <div v-if="isLowBudget && !isNotEligible" role="status"
                 class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                 Your remaining medicine budget is almost depleted.
-                {{ formatCurrency(budget.remaining) }} remains.
+                {{ formatCurrency(remainingBudget) }} remains.
             </div>
             <div v-if="isNotEligible" role="alert"
                 class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
@@ -86,27 +90,27 @@ onMounted(loadBudget)
                 <dl class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div class="rounded-xl bg-gray-50 p-4">
                         <dt class="text-xs font-medium text-gray-500">Annual Budget</dt>
-                        <dd class="mt-2 text-lg font-bold text-gray-900">{{ formatCurrency(budget.limit) }}</dd>
+                        <dd class="mt-2 text-lg font-bold text-gray-900">{{ formatCurrency(annualBudget) }}</dd>
                     </div>
                     <div class="rounded-xl bg-gray-50 p-4">
                         <dt class="text-xs font-medium text-gray-500">Total Amount Used</dt>
-                        <dd class="mt-2 text-lg font-bold text-gray-900">{{ formatCurrency(budget.used) }}</dd>
+                        <dd class="mt-2 text-lg font-bold text-gray-900">{{ formatCurrency(totalUsed) }}</dd>
                     </div>
                     <div class="rounded-xl bg-blue-50 p-4">
                         <dt class="text-xs font-medium text-blue-700">Remaining Budget</dt>
-                        <dd class="mt-2 text-lg font-bold text-blue-900">{{ formatCurrency(budget.remaining) }}</dd>
+                        <dd class="mt-2 text-lg font-bold text-blue-900">{{ formatCurrency(remainingBudget) }}</dd>
                     </div>
                     <div class="rounded-xl bg-gray-50 p-4">
                         <dt class="text-xs font-medium text-gray-500">Outstanding Balance</dt>
                         <dd class="mt-2 text-lg font-bold text-gray-900">
-                            {{ Number(budget.outstanding || 0) > 0 ? formatCurrency(budget.outstanding) : 'None' }}
+                            {{ outstandingBalance > 0 ? formatCurrency(outstandingBalance) : formatCurrency(0) }}
                         </dd>
                     </div>
                 </dl>
 
                 <p v-if="Number(budget.carryover || 0) > 0"
                     class="mt-4 rounded-lg bg-orange-50 p-3 text-sm text-orange-800">
-                    Carry-over debt deducted from this year's allocation:
+                    Outstanding balance carried forward:
                     <strong>{{ formatCurrency(budget.carryover) }}</strong>
                 </p>
                 <p class="mt-4 text-xs leading-relaxed text-gray-500">

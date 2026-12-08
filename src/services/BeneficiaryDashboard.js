@@ -1,5 +1,9 @@
 
 import { supabase } from '../supabase/supabase.js'
+import {
+    getCurrentYearDispensedTotals,
+    withBudgetSummary
+} from './Beneficiaries.js'
 
 export async function getMyBeneficiaryDashboardData() {
     const { data: { user }, error: authError } =
@@ -24,15 +28,9 @@ export async function getMyBeneficiaryDashboardData() {
     }
 
     // Get current annual benefit
-    const { data: annualBenefit, error: budgetError } =
-        await supabase
-            .from('beneficiary_annual_benefits')
-            .select('benefit_year, limit_amount, used_amount')
-            .eq('requester_id', user.id)
-            .eq('benefit_year', new Date().getFullYear())
-            .maybeSingle()
-
-    if (budgetError) throw new Error(budgetError.message)
+    const { year, totals } = await getCurrentYearDispensedTotals([
+        linkedBeneficiary.beneficiary_id
+    ])
 
     // Get beneficiary information
     const { data: beneficiary, error: beneficiaryError } =
@@ -50,18 +48,11 @@ export async function getMyBeneficiaryDashboardData() {
         throw new Error(beneficiaryError.message)
     }
 
-    const limitAmount = Number(annualBenefit?.limit_amount || 20000)
-    const usedAmount = Number(annualBenefit?.used_amount || 0)
-
-    const beneficiaryWithBudget = {
-        ...beneficiary,
-        budget_year: annualBenefit?.benefit_year || new Date().getFullYear(),
-        annual_budget_amount: limitAmount,
-        budget_used_amount: usedAmount,
-        budget_remaining_amount: Math.max(0, limitAmount - usedAmount),
-        budget_outstanding_amount: 0,
-        budget_carryover_amount: 0
-    }
+    const beneficiaryWithBudget = withBudgetSummary(
+        beneficiary,
+        totals.get(String(linkedBeneficiary.beneficiary_id)) || 0,
+        year
+    )
 
     // Get dispensing history
     const { data: history, error: historyError } =
@@ -71,6 +62,7 @@ export async function getMyBeneficiaryDashboardData() {
                 distribution_transaction_id,
                 distribution_date,
                 purpose,
+                total_value,
                 distribution_items(
                     quantity,
                     medicine_name,

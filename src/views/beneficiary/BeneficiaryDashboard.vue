@@ -8,6 +8,7 @@ import { getMyBeneficiaryDashboardData } from '../../services/BeneficiaryDashboa
 import { getMyMedicineRequests } from '../../services/MedicineRequests.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate } from '../../utils/dates.js'
+import { supabase } from '../../supabase/supabase.js'
 
 const requests = ref([])
 const beneficiary = ref(null)
@@ -19,6 +20,8 @@ const isRequestModalOpen = ref(false)
 const searchQuery = ref('')
 const dashboardRoot = ref(null)
 let gsapContext
+let distributionChannel = null
+let subscribedBeneficiaryId = null
 
 const filteredHistory = computed(() => {
     const query = searchQuery.value.trim().toLowerCase()
@@ -68,6 +71,8 @@ function getTransactionQuantity(transaction) {
 }
 
 function getTransactionValue(transaction) {
+    if (transaction.total_value != null) return Number(transaction.total_value) || 0
+
     return transaction.distribution_items.reduce((total, item) => {
         const returnedValue = (item.distribution_returns || [])
             .reduce((sum, itemReturn) => sum + Number(itemReturn.beneficiary_credit || 0), 0)
@@ -86,6 +91,7 @@ async function loadDashboard() {
         requests.value = myRequests || []
         beneficiary.value = dashboardData.beneficiary
         history.value = dashboardData.history
+        subscribeToDispensingUpdates(dashboardData.beneficiary?.beneficiary_id)
     } catch (error) {
         console.error('Error fetching beneficiary dashboard data:', error)
         fetchError.value = error.message || 'Unable to load your dashboard data.'
@@ -97,6 +103,33 @@ async function loadDashboard() {
         await nextTick()
         animateDashboard()
     }
+}
+
+function subscribeToDispensingUpdates(beneficiaryId) {
+    if (!beneficiaryId || String(beneficiaryId) === String(subscribedBeneficiaryId)) return
+
+    if (distributionChannel) {
+        void supabase.removeChannel(distributionChannel)
+    }
+
+    subscribedBeneficiaryId = beneficiaryId
+    distributionChannel = supabase
+        .channel(`beneficiary-dispensing-${beneficiaryId}`)
+        .on('postgres_changes', {
+            event: '*',
+            schema: 'public',
+            table: 'distribution_transactions',
+            filter: `beneficiary_id=eq.${beneficiaryId}`
+        }, loadDashboard)
+        .subscribe((status, error) => {
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                console.error('Unable to subscribe to dispensing updates:', error || status)
+            }
+        })
+}
+
+function refreshDashboardOnFocus() {
+    if (document.visibilityState === 'visible') loadDashboard()
 }
 
 function animateDashboard() {
@@ -139,10 +172,17 @@ function openRequestModal() {
     isRequestModalOpen.value = true
 }
 
-onMounted(loadDashboard)
+onMounted(() => {
+    loadDashboard()
+    window.addEventListener('focus', refreshDashboardOnFocus)
+})
 
 onBeforeUnmount(() => {
+    window.removeEventListener('focus', refreshDashboardOnFocus)
     gsapContext?.revert()
+    if (distributionChannel) {
+        void supabase.removeChannel(distributionChannel)
+    }
 })
 </script>
 

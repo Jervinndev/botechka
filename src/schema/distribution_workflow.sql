@@ -82,6 +82,7 @@ DECLARE
     v_limit NUMERIC(10,2);
     v_used NUMERIC(10,2);
     v_transaction_id BIGINT;
+    v_updated_count INTEGER;
 BEGIN
     IF v_user_id IS NULL OR NOT public.is_current_user_staff() THEN
         RAISE EXCEPTION 'Only signed-in staff can dispense medicines.';
@@ -158,35 +159,15 @@ BEGIN
         ) THEN
             RAISE EXCEPTION 'Dispensing quantities must match the approved request.';
         END IF;
+        SELECT COALESCE(SUM(item.unit_price * item.quantity), 0)
+          INTO v_total
+          FROM public.medicine_request_items AS item
+         WHERE item.request_id = v_request.request_id;
     ELSE
-        v_year := EXTRACT(YEAR FROM timezone('Asia/Manila', p_distribution_date))::INTEGER;
         SELECT COALESCE(SUM(medicine.price * requested.quantity), 0)
           INTO v_total
           FROM jsonb_to_recordset(p_items) AS requested(medicine_id UUID, quantity INTEGER)
           JOIN public.medicines AS medicine ON medicine.id = requested.medicine_id;
-
-        INSERT INTO public.beneficiary_annual_benefits (requester_id, benefit_year)
-        SELECT v_beneficiary.profile_id, v_year
-         WHERE v_beneficiary.profile_id IS NOT NULL
-        ON CONFLICT (requester_id, benefit_year) DO NOTHING;
-
-        IF v_beneficiary.profile_id IS NOT NULL THEN
-            SELECT benefit.limit_amount, benefit.used_amount
-              INTO v_limit, v_used
-              FROM public.beneficiary_annual_benefits AS benefit
-             WHERE benefit.requester_id = v_beneficiary.profile_id
-               AND benefit.benefit_year = v_year
-             FOR UPDATE;
-            IF v_used + v_total > v_limit THEN
-                RAISE EXCEPTION 'This dispensing exceeds the beneficiary''s remaining annual limit of ₱%.',
-                    GREATEST(v_limit - v_used, 0);
-            END IF;
-            UPDATE public.beneficiary_annual_benefits
-               SET used_amount = used_amount + v_total,
-                   updated_at = NOW()
-             WHERE requester_id = v_beneficiary.profile_id
-               AND benefit_year = v_year;
-        END IF;
     END IF;
 
     v_transaction_id := public.dispense_distribution(
@@ -212,8 +193,13 @@ BEGIN
 
         UPDATE public.medicine_requests
            SET status = 'completed',
-               fulfilled_at = NOW()
+               fulfilled_at = NOW(),
+               budget_reserved = FALSE
          WHERE request_id = p_medicine_request_id;
+        GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+        IF v_updated_count <> 1 THEN
+            RAISE EXCEPTION 'The medicine request could not be marked completed.';
+        END IF;
     ELSE
         UPDATE public.distribution_items AS distribution_item
            SET unit_price = medicine.price
@@ -221,6 +207,31 @@ BEGIN
          WHERE distribution_item.distribution_transaction_id = v_transaction_id
            AND medicine.id = distribution_item.medicine_id;
     END IF;
+
+    v_year := EXTRACT(YEAR FROM timezone('Asia/Manila', p_distribution_date))::INTEGER;
+    INSERT INTO public.beneficiary_annual_benefits (requester_id, benefit_year)
+    VALUES (v_beneficiary.profile_id, v_year)
+    ON CONFLICT (requester_id, benefit_year) DO NOTHING;
+
+    SELECT benefit.limit_amount, benefit.used_amount
+      INTO v_limit, v_used
+      FROM public.beneficiary_annual_benefits AS benefit
+     WHERE benefit.requester_id = v_beneficiary.profile_id
+       AND benefit.benefit_year = v_year
+     FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The beneficiary annual benefit could not be loaded.';
+    END IF;
+    IF v_used + v_total > v_limit THEN
+        RAISE EXCEPTION 'This dispensing exceeds the beneficiary''s remaining annual limit of ₱%.',
+            GREATEST(v_limit - v_used, 0);
+    END IF;
+
+    UPDATE public.beneficiary_annual_benefits
+       SET used_amount = used_amount + v_total,
+           updated_at = NOW()
+     WHERE requester_id = v_beneficiary.profile_id
+       AND benefit_year = v_year;
 
     RETURN v_transaction_id;
 END;

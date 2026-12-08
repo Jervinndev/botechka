@@ -502,6 +502,7 @@ async function confirmDispense() {
     isDispensing.value = true
     alertMessage.value = ''
     try {
+        const beneficiary = selectedBeneficiary.value
         await dispenseDistribution({
             beneficiaryId: selectedBeneficiaryId.value,
             distributionDate: new Date().toISOString(),
@@ -519,9 +520,24 @@ async function confirmDispense() {
         if (route.query.requestId) {
             const query = { ...route.query }
             delete query.requestId
-            await router.replace({ query })
+            try {
+                await router.replace({ query })
+            } catch (error) {
+                console.error('Unable to clear the dispensed request from the page URL:', error)
+            }
         }
         await fetchTransactions()
+        const refreshResults = await Promise.allSettled([
+            fetchBeneficiaries(beneficiary),
+            fetchDispensableRequests()
+        ])
+        for (const result of refreshResults) {
+            if (result.status === 'rejected') {
+                console.error('Unable to refresh dispensing data after successful dispense:', result.reason)
+                optionsError.value = result.reason?.message
+                    || 'Dispensing succeeded, but some page data could not be refreshed.'
+            }
+        }
     } catch (error) {
         console.error('Error dispensing medicines:', error)
         const message = error.message || ''

@@ -56,29 +56,33 @@ CREATE TABLE IF NOT EXISTS public.beneficiary_annual_benefits (
     PRIMARY KEY (requester_id, benefit_year)
 );
 
-WITH legacy_reservations AS (
+WITH active_reservations AS (
     SELECT request.requester_id,
-           EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER AS benefit_year,
+           COALESCE(
+               request.benefit_year,
+               EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER
+           ) AS benefit_year,
            SUM(item.unit_price * item.quantity) AS reserved_amount
       FROM public.medicine_requests AS request
       JOIN public.medicine_request_items AS item ON item.request_id = request.request_id
      WHERE request.status IN ('pending', 'approved', 'ready_to_dispense')
-       AND NOT request.budget_reserved
+       AND request.budget_reserved
      GROUP BY request.requester_id,
-              EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER
+              COALESCE(
+                  request.benefit_year,
+                  EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER
+              )
 )
-INSERT INTO public.beneficiary_annual_benefits (requester_id, benefit_year, used_amount)
-SELECT requester_id, benefit_year, reserved_amount
-  FROM legacy_reservations
-ON CONFLICT (requester_id, benefit_year) DO UPDATE
-    SET used_amount = beneficiary_annual_benefits.used_amount + EXCLUDED.used_amount,
-        updated_at = NOW();
+UPDATE public.beneficiary_annual_benefits AS benefit
+   SET used_amount = GREATEST(benefit.used_amount - reservation.reserved_amount, 0),
+       updated_at = NOW()
+  FROM active_reservations AS reservation
+ WHERE benefit.requester_id = reservation.requester_id
+   AND benefit.benefit_year = reservation.benefit_year;
 
 UPDATE public.medicine_requests AS request
-   SET budget_reserved = TRUE,
-       benefit_year = EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER
- WHERE request.status IN ('pending', 'approved', 'ready_to_dispense')
-   AND NOT request.budget_reserved;
+   SET budget_reserved = FALSE
+ WHERE request.budget_reserved;
 
 ALTER TABLE public.medicine_request_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.beneficiary_annual_benefits ENABLE ROW LEVEL SECURITY;
@@ -332,7 +336,7 @@ BEGIN
         v_first_medicine.requested_quantity,
         BTRIM(p_purpose),
         p_prescription_path,
-        TRUE,
+        FALSE,
         v_year
     )
     RETURNING request_id INTO v_request_id;
@@ -346,12 +350,6 @@ BEGIN
           medicine_id UUID, medicine_name TEXT, medicine_dosage TEXT,
           medicine_unit TEXT, quantity INTEGER, unit_price NUMERIC
       );
-
-    UPDATE public.beneficiary_annual_benefits
-       SET used_amount = used_amount + v_total,
-           updated_at = NOW()
-     WHERE requester_id = v_user_id
-       AND benefit_year = v_year;
 
     RETURN v_request_id;
 END;
@@ -379,7 +377,6 @@ AS $$
 DECLARE
     v_user_id UUID := auth.uid();
     v_request public.medicine_requests%ROWTYPE;
-    v_refund NUMERIC(10,2);
     v_reason TEXT;
 BEGIN
     IF v_user_id IS NULL OR NOT public.is_current_user_staff() THEN
@@ -419,17 +416,6 @@ BEGIN
             ELSE p_rejection_reason_code
         END;
 
-        IF v_request.budget_reserved AND v_request.benefit_year IS NOT NULL THEN
-            SELECT COALESCE(SUM(item.unit_price * item.quantity), 0)
-              INTO v_refund
-              FROM public.medicine_request_items AS item
-             WHERE item.request_id = v_request.request_id;
-            UPDATE public.beneficiary_annual_benefits
-               SET used_amount = GREATEST(used_amount - v_refund, 0),
-                   updated_at = NOW()
-             WHERE requester_id = v_request.requester_id
-               AND benefit_year = v_request.benefit_year;
-        END IF;
     ELSE
         v_reason := NULL;
     END IF;
@@ -492,7 +478,6 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_request public.medicine_requests%ROWTYPE;
-    v_refund NUMERIC(10,2);
 BEGIN
     IF auth.uid() IS NULL THEN
         RAISE EXCEPTION 'You must be signed in to cancel a medicine request.';
@@ -506,18 +491,6 @@ BEGIN
 
     IF NOT FOUND OR v_request.status <> 'pending' THEN
         RAISE EXCEPTION 'This request cannot be cancelled.';
-    END IF;
-
-    IF v_request.budget_reserved AND v_request.benefit_year IS NOT NULL THEN
-        SELECT COALESCE(SUM(item.unit_price * item.quantity), 0)
-          INTO v_refund
-          FROM public.medicine_request_items AS item
-         WHERE item.request_id = v_request.request_id;
-        UPDATE public.beneficiary_annual_benefits
-           SET used_amount = GREATEST(used_amount - v_refund, 0),
-               updated_at = NOW()
-         WHERE requester_id = v_request.requester_id
-           AND benefit_year = v_request.benefit_year;
     END IF;
 
     UPDATE public.medicine_requests

@@ -38,6 +38,17 @@ ALTER TABLE public.beneficiaries
     ADD COLUMN IF NOT EXISTS budget_carryover_amount NUMERIC(10,2) NOT NULL DEFAULT 0;
 
 ALTER TABLE public.beneficiaries
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_outstanding_amount_check,
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_carryover_amount_check;
+
+UPDATE public.beneficiaries
+   SET annual_budget_amount = 20000,
+       budget_used_amount = GREATEST(COALESCE(budget_used_amount, 0), 0),
+       budget_remaining_amount = GREATEST(20000 - GREATEST(COALESCE(budget_used_amount, 0), 0), 0),
+       budget_outstanding_amount = GREATEST(GREATEST(COALESCE(budget_used_amount, 0), 0) - 20000, 0),
+       budget_carryover_amount = GREATEST(COALESCE(budget_carryover_amount, 0), 0);
+
+ALTER TABLE public.beneficiaries
     ALTER COLUMN eligibility SET DEFAULT 'Normal',
     DROP CONSTRAINT IF EXISTS beneficiaries_annual_budget_amount_check,
     ADD CONSTRAINT beneficiaries_annual_budget_amount_check CHECK (annual_budget_amount = 20000),
@@ -47,10 +58,10 @@ ALTER TABLE public.beneficiaries
     ADD CONSTRAINT beneficiaries_budget_remaining_amount_check CHECK (budget_remaining_amount >= 0),
     DROP CONSTRAINT IF EXISTS beneficiaries_budget_outstanding_amount_check,
     ADD CONSTRAINT beneficiaries_budget_outstanding_amount_check
-        CHECK (budget_outstanding_amount >= 0 AND budget_outstanding_amount <= 300),
+        CHECK (budget_outstanding_amount >= 0),
     DROP CONSTRAINT IF EXISTS beneficiaries_budget_carryover_amount_check,
     ADD CONSTRAINT beneficiaries_budget_carryover_amount_check
-        CHECK (budget_carryover_amount >= 0 AND budget_carryover_amount <= 300);
+        CHECK (budget_carryover_amount >= 0);
 
 CREATE UNIQUE INDEX IF NOT EXISTS beneficiaries_profile_id_unique
     ON public.beneficiaries (profile_id)

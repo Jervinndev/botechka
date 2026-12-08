@@ -29,7 +29,7 @@ Optional columns are `medicine_id`, `price` (or `price_per_unit`), and `restock_
 
 ## Annual beneficiary medicine limit
 
-Each linked beneficiary account has a ₱20,000 limit per calendar year in the Asia/Manila timezone. Submitted requests reserve their medicine cost; rejected or cancelled requests and verified returns release the corresponding amount.
+Each linked beneficiary account has a ₱20,000 limit per calendar year in the Asia/Manila timezone. Creating, approving, or preparing a medicine request does not reduce the available budget; medicine cost is counted only after a successful dispensing transaction. Verified returns and voided transactions restore the corresponding amount.
 
 ## Backups
 

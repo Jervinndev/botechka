@@ -25,6 +25,17 @@ ALTER TABLE public.beneficiaries
     ADD COLUMN IF NOT EXISTS budget_carryover_amount NUMERIC(10,2) NOT NULL DEFAULT 0;
 
 ALTER TABLE public.beneficiaries
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_outstanding_amount_check,
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_carryover_amount_check;
+
+UPDATE public.beneficiaries
+   SET annual_budget_amount = 20000,
+       budget_used_amount = GREATEST(COALESCE(budget_used_amount, 0), 0),
+       budget_remaining_amount = GREATEST(20000 - GREATEST(COALESCE(budget_used_amount, 0), 0), 0),
+       budget_outstanding_amount = GREATEST(GREATEST(COALESCE(budget_used_amount, 0), 0) - 20000, 0),
+       budget_carryover_amount = GREATEST(COALESCE(budget_carryover_amount, 0), 0);
+
+ALTER TABLE public.beneficiaries
     ALTER COLUMN eligibility SET DEFAULT 'Normal',
     DROP CONSTRAINT IF EXISTS beneficiaries_annual_budget_amount_check,
     ADD CONSTRAINT beneficiaries_annual_budget_amount_check CHECK (annual_budget_amount = 20000),
@@ -34,10 +45,10 @@ ALTER TABLE public.beneficiaries
     ADD CONSTRAINT beneficiaries_budget_remaining_amount_check CHECK (budget_remaining_amount >= 0),
     DROP CONSTRAINT IF EXISTS beneficiaries_budget_outstanding_amount_check,
     ADD CONSTRAINT beneficiaries_budget_outstanding_amount_check
-        CHECK (budget_outstanding_amount >= 0 AND budget_outstanding_amount <= 300),
+        CHECK (budget_outstanding_amount >= 0),
     DROP CONSTRAINT IF EXISTS beneficiaries_budget_carryover_amount_check,
     ADD CONSTRAINT beneficiaries_budget_carryover_amount_check
-        CHECK (budget_carryover_amount >= 0 AND budget_carryover_amount <= 300);
+        CHECK (budget_carryover_amount >= 0);
 
 WITH current_year_usage AS (
     SELECT dist.beneficiary_id,
@@ -64,10 +75,7 @@ UPDATE public.beneficiaries AS beneficiary
        budget_used_amount = COALESCE(usage.amount_used, 0),
        budget_carryover_amount = 0,
        budget_remaining_amount = GREATEST(20000 - COALESCE(usage.amount_used, 0), 0),
-       budget_outstanding_amount = LEAST(
-           GREATEST(COALESCE(usage.amount_used, 0) - 20000, 0),
-           300
-       ),
+       budget_outstanding_amount = GREATEST(COALESCE(usage.amount_used, 0) - 20000, 0),
        eligibility = CASE
            WHEN COALESCE(usage.amount_used, 0) >= 20300 THEN 'Not Eligible'
            WHEN COALESCE(usage.amount_used, 0) >= 19500 THEN 'Low Budget'
@@ -99,19 +107,15 @@ BEGIN
     END IF;
 
     IF v_budget.budget_year < v_year THEN
-        v_carryover := LEAST(v_budget.budget_outstanding_amount, 300);
+        v_carryover := v_budget.budget_outstanding_amount;
         UPDATE public.beneficiaries
            SET budget_year = v_year,
                annual_budget_amount = 20000,
                budget_used_amount = 0,
                budget_carryover_amount = v_carryover,
                budget_outstanding_amount = 0,
-               budget_remaining_amount = GREATEST(20000 - v_carryover, 0),
-               eligibility = CASE
-                   WHEN v_carryover >= 20000 THEN 'Not Eligible'
-                   WHEN v_carryover >= 19500 THEN 'Low Budget'
-                   ELSE 'Normal'
-               END
+               budget_remaining_amount = 20000,
+               eligibility = 'Normal'
          WHERE beneficiary_id = p_beneficiary_id;
     END IF;
 END;
@@ -226,17 +230,8 @@ BEGIN
        AND EXTRACT(YEAR FROM timezone('Asia/Manila', dist.distribution_date))::INTEGER =
            v_budget.budget_year;
 
-    v_remaining := GREATEST(
-        v_budget.annual_budget_amount - v_budget.budget_carryover_amount - v_used,
-        0
-    );
-    v_outstanding := GREATEST(
-        v_used - (v_budget.annual_budget_amount - v_budget.budget_carryover_amount),
-        0
-    );
-    IF v_outstanding > 300 THEN
-        RAISE EXCEPTION 'The beneficiary budget would exceed the ₱300 outstanding balance limit.';
-    END IF;
+    v_remaining := GREATEST(v_budget.annual_budget_amount - v_used, 0);
+    v_outstanding := GREATEST(v_used - v_budget.annual_budget_amount, 0);
 
     UPDATE public.beneficiaries
        SET budget_used_amount = v_used,
@@ -498,6 +493,7 @@ DECLARE
     v_transaction_id BIGINT;
     v_new_used NUMERIC(10,2);
     v_new_outstanding NUMERIC(10,2);
+    v_updated_count INTEGER;
 BEGIN
     IF v_user_id IS NULL OR NOT public.is_current_user_staff() THEN
         RAISE EXCEPTION 'Only signed-in staff can dispense medicines.';
@@ -629,6 +625,10 @@ BEGIN
                fulfilled_at = NOW(),
                budget_reserved = FALSE
          WHERE request_id = p_medicine_request_id;
+        GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+        IF v_updated_count <> 1 THEN
+            RAISE EXCEPTION 'The medicine request could not be marked completed.';
+        END IF;
     ELSE
         UPDATE public.distribution_items AS distribution_item
            SET unit_price = medicine.price
@@ -639,7 +639,7 @@ BEGIN
 
     v_new_used := v_beneficiary.budget_used_amount + v_total;
     v_new_outstanding := GREATEST(
-        v_new_used - (v_beneficiary.annual_budget_amount - v_beneficiary.budget_carryover_amount),
+        v_new_used - v_beneficiary.annual_budget_amount,
         0
     );
     IF v_new_outstanding > 300 THEN
@@ -649,15 +649,15 @@ BEGIN
     UPDATE public.beneficiaries
        SET budget_used_amount = v_new_used,
            budget_remaining_amount = GREATEST(
-               annual_budget_amount - budget_carryover_amount - v_new_used,
+           annual_budget_amount - v_new_used,
                0
            ),
            budget_outstanding_amount = v_new_outstanding,
            eligibility = CASE
                WHEN v_new_outstanding >= 300
-                   AND v_new_used >= annual_budget_amount - budget_carryover_amount
+                   AND v_new_used >= annual_budget_amount
                    THEN 'Not Eligible'
-               WHEN annual_budget_amount - budget_carryover_amount - v_new_used <= 500
+               WHEN annual_budget_amount - v_new_used <= 500
                    THEN 'Low Budget'
                ELSE 'Normal'
            END
