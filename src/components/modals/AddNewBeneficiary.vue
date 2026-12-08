@@ -19,7 +19,7 @@ const form = reactive({})
 
 function resetForm() {
   Object.assign(form, {
-    beneficiary_code: `BEN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    beneficiary_code: '',
     beneficiary_type: 'Regular',
     first_name: '',
     middle_name: '',
@@ -68,7 +68,6 @@ async function saveBeneficiary() {
 
   try {
     const payload = {
-      beneficiary_code: form.beneficiary_code,
       beneficiary_type: form.beneficiary_type,
       first_name: form.first_name.trim(),
       middle_name: form.middle_name.trim(),
@@ -89,6 +88,7 @@ async function saveBeneficiary() {
         ? null
         : Number(form.budget_threshold)
     }
+    if (form.beneficiary_code) payload.beneficiary_code = form.beneficiary_code
     const result = props.beneficiary
       ? await updateBeneficiary(props.beneficiary.beneficiary_id, payload)
       : await addBeneficiary(payload)
@@ -171,7 +171,7 @@ async function saveBeneficiary() {
 
               <div class="grid gap-1">
                 <label class="font-inter text-sm font-medium text-[#404040]">Beneficiary code</label>
-                <input type="text" :value="form.beneficiary_code" readonly
+                <input type="text" :value="form.beneficiary_code || 'Assigned when saved'" readonly
                   class="w-full rounded-lg border border-gray-200 bg-gray-100 p-2 text-slate-600">
               </div>
 
