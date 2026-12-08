@@ -15,7 +15,10 @@ import Selectmedicines from '../../components/modals/Selectmedicines.vue'
 import Addnewpurpose from '../../components/modals/Addnewpurpose.vue'
 import AddNewBeneficiary from '../../components/modals/AddNewBeneficiary.vue';
 import { getBeneficiaries } from '../../services/Beneficiaries'
-import { getDispensableMedicineRequests } from '../../services/MedicineRequests'
+import {
+    getActiveMedicineRequestsForBeneficiary,
+    getDispensableMedicineRequests
+} from '../../services/MedicineRequests'
 import {
     dispenseDistribution,
     getDistributionPurposes,
@@ -47,6 +50,9 @@ const beneficiaryQuery = ref('')
 const isBeneficiarySearchFocused = ref(false)
 const selectedPurposeId = ref('')
 const activeMedicineRequest = ref(null)
+const activeBeneficiaryRequests = ref([])
+const activeRequestsError = ref('')
+const activeRequestsFetchId = ref(0)
 const isConfirmDispenseOpen = ref(false)
 const isDispensing = ref(false)
 const alertMessage = ref('')
@@ -88,6 +94,14 @@ const selectedBudgetRemaining = computed(() => Number(selectedBeneficiary.value?
 const selectedOutstanding = computed(() => Number(selectedBeneficiary.value?.budget_outstanding_amount || 0))
 const selectedDispensableBudget = computed(() => selectedBudgetRemaining.value
     + Math.max(300 - selectedOutstanding.value, 0))
+const activeRequestItems = computed(() => activeBeneficiaryRequests.value.flatMap((request) =>
+    request.items.map((item) => ({
+        ...item,
+        requestId: request.request_id,
+        requestDate: request.created_at,
+        status: request.status
+    }))
+))
 const dispensedByName = computed(() => {
     const name = [
         dispenserProfile.value?.fname,
@@ -174,14 +188,45 @@ function selectBeneficiary(beneficiary) {
     selectedBeneficiaryId.value = beneficiary.beneficiary_id
     beneficiaryQuery.value = getBeneficiaryName(beneficiary)
     isBeneficiarySearchFocused.value = false
+    IsmodalOpen.value = false
     activeMedicineRequest.value = null
     selectedMedicines.value = []
+    fetchActiveRequestsForBeneficiary(beneficiary)
 }
 
 function handleBeneficiarySearchInput() {
+    activeRequestsFetchId.value += 1
     selectedBeneficiaryId.value = ''
     activeMedicineRequest.value = null
     selectedMedicines.value = []
+    activeBeneficiaryRequests.value = []
+    activeRequestsError.value = ''
+    IsmodalOpen.value = false
+}
+
+async function fetchActiveRequestsForBeneficiary(beneficiary) {
+    const fetchId = ++activeRequestsFetchId.value
+    activeBeneficiaryRequests.value = []
+    activeRequestsError.value = ''
+    if (!beneficiary?.profile_id) {
+        activeRequestsError.value = 'This beneficiary has no linked account, so existing medicine requests cannot be checked.'
+        return
+    }
+
+    try {
+        const requests = await getActiveMedicineRequestsForBeneficiary(beneficiary.profile_id)
+        if (fetchId !== activeRequestsFetchId.value
+            || selectedBeneficiaryId.value !== beneficiary.beneficiary_id) return
+        activeBeneficiaryRequests.value = requests
+    } catch (error) {
+        if (fetchId !== activeRequestsFetchId.value) return
+        console.error('Unable to check active medicine requests for beneficiary:', error)
+        activeRequestsError.value = error.message || 'Unable to check this beneficiary’s active medicine requests.'
+    }
+}
+
+function requestStatusLabel(status) {
+    return status === 'ready_to_dispense' ? 'Ready for Pickup' : status
 }
 
 function hideBeneficiaryMatches() {
@@ -314,6 +359,7 @@ async function fetchBeneficiaries(preselect = null) {
     if (preselect) {
         selectedBeneficiaryId.value = preselect.beneficiary_id
         beneficiaryQuery.value = getBeneficiaryName(preselect)
+        fetchActiveRequestsForBeneficiary(preselect)
     }
 }
 
@@ -364,6 +410,9 @@ async function loadRequestForDispensing(requestId) {
     }
 
     try {
+        selectedBeneficiaryId.value = beneficiary.beneficiary_id
+        beneficiaryQuery.value = getBeneficiaryName(beneficiary)
+        await fetchActiveRequestsForBeneficiary(beneficiary)
         const inventory = await getMedicines()
         const requestItems = request.items.map((item) => {
             const medicine = inventory.find((entry) => entry.id === item.medicine_id)
@@ -387,8 +436,6 @@ async function loadRequestForDispensing(requestId) {
             }
         })
         activeMedicineRequest.value = request
-        selectedBeneficiaryId.value = beneficiary.beneficiary_id
-        beneficiaryQuery.value = getBeneficiaryName(beneficiary)
         selectedPurposeId.value = purpose.purpose_id
         selectedMedicines.value = requestItems
         optionsError.value = ''
@@ -451,11 +498,15 @@ function removeMedicine(medicineId) {
 }
 
 function clearDistributionForm() {
+    activeRequestsFetchId.value += 1
     selectedBeneficiaryId.value = ''
     beneficiaryQuery.value = ''
     isBeneficiarySearchFocused.value = false
     selectedPurposeId.value = ''
     activeMedicineRequest.value = null
+    activeBeneficiaryRequests.value = []
+    activeRequestsError.value = ''
+    IsmodalOpen.value = false
     selectedMedicines.value = []
     alertMessage.value = ''
     successMessage.value = ''
@@ -631,6 +682,36 @@ watch(() => route.query.requestId, (requestId) => {
                         <p v-if="selectedBeneficiary" class="mt-2 text-xs text-emerald-700">
                             Selected: {{ getBeneficiaryName(selectedBeneficiary) }}
                         </p>
+                        <p v-if="selectedBeneficiary && activeRequestsError" role="alert"
+                            class="mt-2 text-xs text-red-700">{{ activeRequestsError }}</p>
+                        <div v-if="activeRequestItems.length" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                            <p class="text-sm font-semibold text-amber-900">Existing Medicine Requests Found</p>
+                            <div class="mt-2 overflow-x-auto">
+                                <table class="w-full min-w-[420px] text-left text-xs text-amber-950">
+                                    <thead>
+                                        <tr class="border-b border-amber-200">
+                                            <th class="py-1.5 pr-3 font-semibold">Medicine</th>
+                                            <th class="py-1.5 pr-3 font-semibold">Quantity</th>
+                                            <th class="py-1.5 pr-3 font-semibold">Request date</th>
+                                            <th class="py-1.5 font-semibold">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(item, index) in activeRequestItems"
+                                            :key="`${item.requestId}-${item.medicine_id || item.medicine_name}-${index}`"
+                                            class="border-b border-amber-100 last:border-0">
+                                            <td class="py-1.5 pr-3 font-medium">{{ item.medicine_name }}</td>
+                                            <td class="py-1.5 pr-3">{{ item.quantity }}</td>
+                                            <td class="py-1.5 pr-3">{{ formatDistributionDate(item.requestDate) }}</td>
+                                            <td class="py-1.5 capitalize">{{ requestStatusLabel(item.status) }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                <p class="mt-2 text-[11px] text-amber-800">
+                                    Medicines with active requests cannot be added to direct dispensing. Use the approved request selector to fulfill them.
+                                </p>
+                            </div>
+                        </div>
                     </div>
                     <div class="mt-4 p-4 border border-black/10 rounded-xl">
                         <label class="block text-sm font-medium text-gray-700">Approved medicine request</label>
@@ -674,13 +755,15 @@ watch(() => route.query.requestId, (requestId) => {
                     <div class="mt-4 p-4 border border-black/10 rounded-xl">
                         <div class="flex justify-between items-center gap-2">
                             <h2 class="text-sm font-medium text-gray-700">Medicines</h2>
-                            <button type="button" @click="IsmodalOpen = true" :disabled="Boolean(activeMedicineRequest)"
+                            <button type="button" @click="IsmodalOpen = true"
+                                :disabled="Boolean(activeMedicineRequest)"
                                 :class="{ 'cursor-not-allowed opacity-50': activeMedicineRequest }"
                                 class="flex items-center justify-center gap-2 rounded-md bg-blue-700 p-2 px-4 text-sm text-white transition hover:bg-blue-800 whitespace-nowrap">
                                 Add Item
                             </button>
                         </div>
-                        <button type="button" @click="IsmodalOpen = true" :disabled="Boolean(activeMedicineRequest)"
+                        <button type="button" @click="IsmodalOpen = true"
+                            :disabled="Boolean(activeMedicineRequest)"
                             :class="{ 'cursor-not-allowed opacity-50': activeMedicineRequest }"
                             class="mt-3 flex w-full items-center justify-between rounded-xl border border-black/10 bg-white p-2.5 text-left text-sm text-gray-600 transition hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100">
                             <span>{{ selectedMedicines.length ? `${selectedMedicines.length} medicine(s) selected` :

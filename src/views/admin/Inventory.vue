@@ -10,6 +10,7 @@ import { setRecordArchived } from '../../services/Archive'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import { isWithinDateRange } from '../../utils/dateRange.js'
 import { addDaysToDate, formatDisplayDate, getLocalDateString } from '../../utils/dates.js'
+import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '../../utils/expiryAlerts.js'
 import readXlsxFile from 'read-excel-file/browser'
 
 const medicines = ref([])
@@ -28,8 +29,7 @@ const actionError = ref('')
 const fetchError = ref('')
 const isImporting = ref(false)
 const importInput = ref(null)
-const expiryAlertDays = ref(30)
-const expiryCutoff = computed(() => addDaysToDate(getLocalDateString(), expiryAlertDays.value))
+const expiryAlertDays = ref(DEFAULT_EXPIRATION_ALERT_DAYS)
 
 function normalizeHeader(value) {
     return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -214,10 +214,12 @@ function isLowStock(medicine) {
 
 function isExpiringSoon(medicine) {
     const expirationDate = medicine.expiration_date
+    const alertDays = getMedicineExpirationAlertDays(medicine, expiryAlertDays.value)
+    const expiryCutoff = addDaysToDate(getLocalDateString(), alertDays)
     return quantityOf(medicine) > 0 &&
         /^\d{4}-\d{2}-\d{2}$/.test(expirationDate || '') &&
         expirationDate >= getLocalDateString() &&
-        expirationDate <= expiryCutoff.value
+        expirationDate <= expiryCutoff
 }
 
 function isExpired(medicine) {
@@ -271,10 +273,12 @@ function loadExpiryThreshold() {
     try {
         const savedConfiguration = JSON.parse(localStorage.getItem('botechka_configuration') || '{}')
         const configuredDays = Number(savedConfiguration.expiryAlertDays)
-        expiryAlertDays.value = Number.isFinite(configuredDays) ? Math.max(0, configuredDays) : 30
+        expiryAlertDays.value = Number.isFinite(configuredDays)
+            ? Math.max(0, configuredDays)
+            : DEFAULT_EXPIRATION_ALERT_DAYS
     } catch (error) {
         console.error('Unable to load inventory expiry configuration:', error)
-        expiryAlertDays.value = 30
+        expiryAlertDays.value = DEFAULT_EXPIRATION_ALERT_DAYS
     }
 }
 

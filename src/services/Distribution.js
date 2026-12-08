@@ -128,6 +128,9 @@ export async function dispenseDistribution({
         unit: item.unit ?? null,
         price: Number(item.price ?? item.unit_price ?? 0),
         imageUrl: item.image_url ?? item.medicine_image_url ?? null
+    const selectedItems = items.map(({ id, quantity }) => ({
+        medicineId: id,
+        quantity: Number(quantity)
     }))
 
     if (selectedItems.some(item =>
@@ -160,6 +163,16 @@ export async function dispenseDistribution({
         })),
         p_medicine_request_id: medicineRequestId,
         p_purpose: purpose
+    const { data, error } = await supabase.rpc('dispense_distribution_workflow', {
+        p_beneficiary_id: beneficiaryId,
+        p_distribution_date: distributionDate,
+        p_purpose: purpose,
+        p_items: selectedItems.map(({ medicineId, quantity }) => ({
+            medicine_id: medicineId,
+            quantity
+        })),
+        p_remarks: remarks,
+        p_medicine_request_id: medicineRequestId
     })
 
     if (error) throw new Error(error.message)

@@ -44,6 +44,11 @@ export const registerUser = async ({ email, password, firstName, middleName, las
             options: {
                 emailRedirectTo: `${window.location.origin}/login`,
                 data: {
+                    first_name: firstName.trim(),
+                    middle_name: middleName.trim(),
+                    last_name: lastName.trim(),
+                    contact_number: contactNumber.trim(),
+                    role: 'beneficiary',
                     fname: firstName.trim(),
                     mname: middleName.trim(),
                     lname: lastName.trim(),
@@ -122,6 +127,53 @@ export const getMyProfile = async () => {
         return { success: true, data }
     } catch (error) {
         return { success: false, error: error instanceof Error ? error.message : 'Unable to fetch profile.' }
+    }
+}
+
+export async function getMyBeneficiary() {
+    try {
+        const { data: { user }, error: authError } = await supabase.auth.getUser()
+        if (authError) throw authError
+        if (!user) throw new Error('You are not authenticated.')
+
+        const { data, error } = await supabase
+            .from('beneficiaries')
+            .select('*')
+            .eq('user_id', user.id)
+            .maybeSingle()
+
+        if (error) throw error
+        if (data) return { success: true, data }
+
+        const { data: createdBeneficiary, error: createError } = await supabase
+            .rpc('ensure_my_beneficiary_record')
+        if (createError) throw createError
+        if (!createdBeneficiary) throw new Error('Unable to create or load your beneficiary record.')
+
+        return { success: true, data: createdBeneficiary }
+    } catch (error) {
+        console.error('Unable to load or create the current beneficiary record:', error)
+        return {
+            success: false,
+            error: error?.message || error?.details || 'Unable to load beneficiary details.'
+        }
+    }
+}
+
+export async function saveMyBeneficiaryProfile(details) {
+    try {
+        const { data, error } = await supabase.rpc('save_my_beneficiary_profile', {
+            p_details: details
+        })
+
+        if (error) throw error
+        return { success: true, data }
+    } catch (error) {
+        console.error('Unable to save the current beneficiary profile:', error)
+        return {
+            success: false,
+            error: error?.message || error?.details || 'Unable to save beneficiary details.'
+        }
     }
 }
 

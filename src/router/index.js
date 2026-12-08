@@ -187,7 +187,6 @@ const router = createRouter({
                     path: '/beneficiaries',
                     name: 'beneficiaries',
                     component: Beneficiary,
-                    meta: { adminOnly: true },
                 },
                 {
                     path: '/beneficiaryrequest',

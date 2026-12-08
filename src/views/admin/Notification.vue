@@ -7,6 +7,7 @@ import {
 import { supabase } from '../../supabase/supabase'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate } from '../../utils/dates.js'
+import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '../../utils/expiryAlerts.js'
 
 const notifications = ref([])
 const searchQuery = ref('')
@@ -19,7 +20,7 @@ const notificationPreferences = ref({
     requests: true,
     distributions: true
 })
-const alertThresholds = ref({ expiryDays: 30 })
+const alertThresholds = ref({ expiryDays: DEFAULT_EXPIRATION_ALERT_DAYS })
 const storageKey = 'botechka_notifications_read'
 const readIds = ref([])
 
@@ -67,7 +68,7 @@ async function loadNotifications() {
     try {
         const [medicinesResult, requestsResult, distributionsResult] = await Promise.all([
             notificationPreferences.value.inventory
-                ? supabase.from('medicines').select('id, medicine_name, quantity, restock_level, expiration_date, created_at')
+                ? supabase.from('medicines').select('*')
                     .is('archived_at', null)
                 : Promise.resolve({ data: [], error: null }),
             notificationPreferences.value.requests
@@ -84,12 +85,11 @@ async function loadNotifications() {
 
         const alerts = []
         const now = new Date()
-        const expiryLimit = new Date(now)
-        expiryLimit.setDate(now.getDate() + alertThresholds.value.expiryDays)
-
         for (const medicine of medicinesResult.data || []) {
             const quantity = Number(medicine.quantity) || 0
             const expiry = medicine.expiration_date ? new Date(`${medicine.expiration_date}T00:00:00`) : null
+            const expiryLimit = new Date(now)
+            expiryLimit.setDate(now.getDate() + getMedicineExpirationAlertDays(medicine, alertThresholds.value.expiryDays))
             if (quantity <= Math.max(0, Number(medicine.restock_level) || 0)) {
                 alerts.push(makeNotification(
                     'Inventory',
@@ -173,7 +173,7 @@ onMounted(() => {
         notificationPreferences.value = { ...notificationPreferences.value, ...savedPreferences }
         const savedConfiguration = JSON.parse(localStorage.getItem('botechka_configuration') || '{}')
         alertThresholds.value.expiryDays = Number.isFinite(Number(savedConfiguration.expiryAlertDays))
-            ? Math.max(0, Number(savedConfiguration.expiryAlertDays)) : 30
+            ? Math.max(0, Number(savedConfiguration.expiryAlertDays)) : DEFAULT_EXPIRATION_ALERT_DAYS
     } catch (error) {
         console.error('Unable to read saved notification preferences:', error)
     }
