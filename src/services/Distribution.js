@@ -160,7 +160,6 @@ export async function dispenseDistribution({
         })),
         p_medicine_request_id: medicineRequestId,
         p_purpose: purpose,
-        p_remarks: remarks
     })
 
     if (error) throw new Error(error.message)
