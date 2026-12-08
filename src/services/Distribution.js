@@ -93,29 +93,74 @@ export async function dispenseDistribution({
         throw new Error('Select at least one medicine before dispensing.')
     }
 
-    const selectedItems = items.map(({ id, quantity }) => ({
-        medicineId: id,
-        quantity: Number(quantity)
-    }))
-    if (selectedItems.some(({ medicineId, quantity }) =>
-        !medicineId || !Number.isInteger(quantity) || quantity <= 0
-    )) {
-        throw new Error('Each selected medicine must have a valid ID and a positive whole-number quantity.')
+    // Get authenticated user
+    const {
+        data: { user },
+        error: authError
+    } = await supabase.auth.getUser()
+
+    if (authError) throw new Error(authError.message)
+    if (!user) throw new Error('You must be signed in to dispense medicines.')
+
+    // Get dispenser profile
+    const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, fname, mname, lname, role')
+        .eq('id', user.id)
+        .single()
+
+    if (profileError) throw new Error(profileError.message)
+
+    const dispenserName = [
+        profile.fname,
+        profile.mname,
+        profile.lname
+    ].filter(Boolean).join(' ')
+
+    if (!dispenserName || !profile.role) {
+        throw new Error('Unable to retrieve dispenser name or role.')
     }
-    if (new Set(selectedItems.map(({ medicineId }) => medicineId)).size !== selectedItems.length) {
+
+   // Validate selected medicines
+    const selectedItems = items.map(item => ({
+        medicineId: item.id,
+        quantity: Number(item.quantity),
+        unit: item.unit ?? null,
+        price: Number(item.price ?? item.unit_price ?? 0),
+        imageUrl: item.image_url ?? item.medicine_image_url ?? null
+    }))
+
+    if (selectedItems.some(item =>
+        !item.medicineId ||
+        !Number.isInteger(item.quantity) ||
+        item.quantity <= 0 ||
+        !Number.isFinite(item.price) ||
+        item.price < 0
+    )) {
+        throw new Error('Each selected medicine must have a valid ID, quantity, and price.')
+    }
+
+    if (new Set(selectedItems.map(item => item.medicineId)).size !== selectedItems.length) {
         throw new Error('A medicine can only be listed once in a dispensing transaction.')
     }
 
+    // Call SQL function using its parameters
     const { data, error } = await supabase.rpc('dispense_distribution_workflow', {
         p_beneficiary_id: beneficiaryId,
+        p_dispenser_id: user.id,
+        p_dispenser_name: dispenserName,
+        p_dispenser_role: profile.role,
         p_distribution_date: distributionDate,
-        p_purpose: purpose,
-        p_items: selectedItems.map(({ medicineId, quantity }) => ({
-            medicine_id: medicineId,
-            quantity
+        p_items: selectedItems.map(item => ({
+            medicine_id: item.medicineId,
+            quantity: item.quantity,
+            unit: item.unit,
+            price: item.price,
+            image_url: item.imageUrl
         })),
-        p_remarks: remarks,
-        p_medicine_request_id: medicineRequestId
+        p_medicine_request_id: medicineRequestId,
+        p_purpose: purpose,
+        p_remarks: remarks
     })
 
     if (error) throw new Error(error.message)

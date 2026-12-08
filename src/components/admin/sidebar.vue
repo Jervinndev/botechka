@@ -14,7 +14,8 @@ import {
     Truck,
     Users,
     ShieldCheck,
-    UserRound
+    UserRound,
+    WalletCards
 } from '@lucide/vue'
 
 import { computed, onMounted, onUnmounted, ref } from 'vue'
@@ -123,6 +124,11 @@ const beneficiaryItems = [
         label: 'Request medicines',
         to: { name: 'requestmedicines' },
         Icon: FileText
+    },
+    {
+        label: 'Budget',
+        to: { name: 'beneficiary-budget' },
+        Icon: WalletCards
     }
 ]
 

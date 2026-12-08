@@ -426,7 +426,13 @@ CREATE TABLE IF NOT EXISTS public.beneficiaries (
     birth_date DATE,
     sex TEXT,
     registration_date DATE NOT NULL DEFAULT CURRENT_DATE,
-    eligibility TEXT NOT NULL DEFAULT 'Pending',
+    eligibility TEXT NOT NULL DEFAULT 'Normal',
+    budget_year INTEGER NOT NULL DEFAULT EXTRACT(YEAR FROM timezone('Asia/Manila', NOW()))::INTEGER,
+    annual_budget_amount NUMERIC(10,2) NOT NULL DEFAULT 20000,
+    budget_used_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+    budget_remaining_amount NUMERIC(10,2) NOT NULL DEFAULT 20000,
+    budget_outstanding_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+    budget_carryover_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
     next_dispensing_date DATE,
     contact_number TEXT,
     address TEXT,
@@ -442,6 +448,39 @@ CREATE TABLE IF NOT EXISTS public.beneficiaries (
 ALTER TABLE public.beneficiaries
     ADD COLUMN IF NOT EXISTS profile_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS next_dispensing_date DATE,
+    ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS budget_year INTEGER NOT NULL DEFAULT EXTRACT(YEAR FROM timezone('Asia/Manila', NOW()))::INTEGER,
+    ADD COLUMN IF NOT EXISTS annual_budget_amount NUMERIC(10,2) NOT NULL DEFAULT 20000,
+    ADD COLUMN IF NOT EXISTS budget_used_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS budget_remaining_amount NUMERIC(10,2) NOT NULL DEFAULT 20000,
+    ADD COLUMN IF NOT EXISTS budget_outstanding_amount NUMERIC(10,2) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS budget_carryover_amount NUMERIC(10,2) NOT NULL DEFAULT 0;
+
+ALTER TABLE public.beneficiaries
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_outstanding_amount_check,
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_carryover_amount_check;
+
+UPDATE public.beneficiaries
+   SET annual_budget_amount = 20000,
+       budget_used_amount = GREATEST(COALESCE(budget_used_amount, 0), 0),
+       budget_remaining_amount = GREATEST(20000 - GREATEST(COALESCE(budget_used_amount, 0), 0), 0),
+       budget_outstanding_amount = GREATEST(GREATEST(COALESCE(budget_used_amount, 0), 0) - 20000, 0),
+       budget_carryover_amount = GREATEST(COALESCE(budget_carryover_amount, 0), 0);
+
+ALTER TABLE public.beneficiaries
+    ALTER COLUMN eligibility SET DEFAULT 'Normal',
+    DROP CONSTRAINT IF EXISTS beneficiaries_annual_budget_amount_check,
+    ADD CONSTRAINT beneficiaries_annual_budget_amount_check CHECK (annual_budget_amount = 20000),
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_used_amount_check,
+    ADD CONSTRAINT beneficiaries_budget_used_amount_check CHECK (budget_used_amount >= 0),
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_remaining_amount_check,
+    ADD CONSTRAINT beneficiaries_budget_remaining_amount_check CHECK (budget_remaining_amount >= 0),
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_outstanding_amount_check,
+    ADD CONSTRAINT beneficiaries_budget_outstanding_amount_check
+        CHECK (budget_outstanding_amount >= 0),
+    DROP CONSTRAINT IF EXISTS beneficiaries_budget_carryover_amount_check,
+    ADD CONSTRAINT beneficiaries_budget_carryover_amount_check
+        CHECK (budget_carryover_amount >= 0);
     ADD COLUMN IF NOT EXISTS annual_beneficiary_budget NUMERIC(10,2) CHECK (annual_beneficiary_budget >= 0),
     ADD COLUMN IF NOT EXISTS budget_threshold NUMERIC(10,2) CHECK (budget_threshold >= 0),
     ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
@@ -690,6 +729,7 @@ CREATE TABLE IF NOT EXISTS public.distribution_transactions (
     distribution_date TIMESTAMPTZ NOT NULL,
     purpose TEXT NOT NULL,
     remarks TEXT,
+    total_value NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (total_value >= 0),
     created_by UUID NOT NULL
         REFERENCES public.profiles(id) ON DELETE RESTRICT,
     dispensed_by_name TEXT,
@@ -705,6 +745,10 @@ ALTER TABLE public.distribution_transactions
 
 ALTER TABLE public.distribution_transactions
     ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ;
+
+ALTER TABLE public.distribution_transactions
+    ADD COLUMN IF NOT EXISTS total_value NUMERIC(10,2) NOT NULL DEFAULT 0
+        CHECK (total_value >= 0);
 
 CREATE TABLE IF NOT EXISTS public.distribution_items (
     distribution_item_id BIGSERIAL PRIMARY KEY,
@@ -1791,29 +1835,33 @@ CREATE TABLE IF NOT EXISTS public.beneficiary_annual_benefits (
     PRIMARY KEY (requester_id, benefit_year)
 );
 
-WITH legacy_reservations AS (
+WITH active_reservations AS (
     SELECT request.requester_id,
-           EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER AS benefit_year,
+           COALESCE(
+               request.benefit_year,
+               EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER
+           ) AS benefit_year,
            SUM(item.unit_price * item.quantity) AS reserved_amount
       FROM public.medicine_requests AS request
       JOIN public.medicine_request_items AS item ON item.request_id = request.request_id
      WHERE request.status IN ('pending', 'approved', 'ready_to_dispense')
-       AND NOT request.budget_reserved
+       AND request.budget_reserved
      GROUP BY request.requester_id,
-              EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER
+              COALESCE(
+                  request.benefit_year,
+                  EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER
+              )
 )
-INSERT INTO public.beneficiary_annual_benefits (requester_id, benefit_year, used_amount)
-SELECT requester_id, benefit_year, reserved_amount
-  FROM legacy_reservations
-ON CONFLICT (requester_id, benefit_year) DO UPDATE
-    SET used_amount = beneficiary_annual_benefits.used_amount + EXCLUDED.used_amount,
-        updated_at = NOW();
+UPDATE public.beneficiary_annual_benefits AS benefit
+   SET used_amount = GREATEST(benefit.used_amount - reservation.reserved_amount, 0),
+       updated_at = NOW()
+  FROM active_reservations AS reservation
+ WHERE benefit.requester_id = reservation.requester_id
+   AND benefit.benefit_year = reservation.benefit_year;
 
 UPDATE public.medicine_requests AS request
-   SET budget_reserved = TRUE,
-       benefit_year = EXTRACT(YEAR FROM timezone('Asia/Manila', request.created_at))::INTEGER
- WHERE request.status IN ('pending', 'approved', 'ready_to_dispense')
-   AND NOT request.budget_reserved;
+   SET budget_reserved = FALSE
+ WHERE request.budget_reserved;
 
 ALTER TABLE public.medicine_request_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.beneficiary_annual_benefits ENABLE ROW LEVEL SECURITY;
@@ -2087,7 +2135,7 @@ BEGIN
         v_first_medicine.requested_quantity,
         BTRIM(p_purpose),
         p_prescription_path,
-        TRUE,
+        FALSE,
         v_year
     )
     RETURNING request_id INTO v_request_id;
@@ -2101,12 +2149,6 @@ BEGIN
           medicine_id UUID, medicine_name TEXT, medicine_dosage TEXT,
           medicine_unit TEXT, quantity INTEGER, unit_price NUMERIC
       );
-
-    UPDATE public.beneficiary_annual_benefits
-       SET used_amount = used_amount + v_total,
-           updated_at = NOW()
-     WHERE requester_id = v_user_id
-       AND benefit_year = v_year;
 
     RETURN v_request_id;
 END;
@@ -2134,7 +2176,6 @@ AS $$
 DECLARE
     v_user_id UUID := auth.uid();
     v_request public.medicine_requests%ROWTYPE;
-    v_refund NUMERIC(10,2);
     v_reason TEXT;
 BEGIN
     IF v_user_id IS NULL OR NOT public.is_current_user_staff() THEN
@@ -2174,17 +2215,6 @@ BEGIN
             ELSE p_rejection_reason_code
         END;
 
-        IF v_request.budget_reserved AND v_request.benefit_year IS NOT NULL THEN
-            SELECT COALESCE(SUM(item.unit_price * item.quantity), 0)
-              INTO v_refund
-              FROM public.medicine_request_items AS item
-             WHERE item.request_id = v_request.request_id;
-            UPDATE public.beneficiary_annual_benefits
-               SET used_amount = GREATEST(used_amount - v_refund, 0),
-                   updated_at = NOW()
-             WHERE requester_id = v_request.requester_id
-               AND benefit_year = v_request.benefit_year;
-        END IF;
     ELSE
         v_reason := NULL;
     END IF;
@@ -2247,7 +2277,6 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_request public.medicine_requests%ROWTYPE;
-    v_refund NUMERIC(10,2);
 BEGIN
     IF auth.uid() IS NULL THEN
         RAISE EXCEPTION 'You must be signed in to cancel a medicine request.';
@@ -2261,18 +2290,6 @@ BEGIN
 
     IF NOT FOUND OR v_request.status <> 'pending' THEN
         RAISE EXCEPTION 'This request cannot be cancelled.';
-    END IF;
-
-    IF v_request.budget_reserved AND v_request.benefit_year IS NOT NULL THEN
-        SELECT COALESCE(SUM(item.unit_price * item.quantity), 0)
-          INTO v_refund
-          FROM public.medicine_request_items AS item
-         WHERE item.request_id = v_request.request_id;
-        UPDATE public.beneficiary_annual_benefits
-           SET used_amount = GREATEST(used_amount - v_refund, 0),
-               updated_at = NOW()
-         WHERE requester_id = v_request.requester_id
-           AND benefit_year = v_request.benefit_year;
     END IF;
 
     UPDATE public.medicine_requests
@@ -2380,6 +2397,7 @@ DECLARE
     v_threshold NUMERIC(10,2);
     v_used NUMERIC(10,2);
     v_transaction_id BIGINT;
+    v_updated_count INTEGER;
 BEGIN
     IF v_user_id IS NULL OR NOT public.is_current_user_staff() THEN
         RAISE EXCEPTION 'Only signed-in staff can dispense medicines.';
@@ -2457,6 +2475,10 @@ BEGIN
         ) THEN
             RAISE EXCEPTION 'Dispensing quantities must match the approved request.';
         END IF;
+        SELECT COALESCE(SUM(item.unit_price * item.quantity), 0)
+          INTO v_total
+          FROM public.medicine_request_items AS item
+         WHERE item.request_id = v_request.request_id;
     ELSE
         v_year := EXTRACT(YEAR FROM timezone('Asia/Manila', p_distribution_date))::INTEGER;
         PERFORM medicine.id
@@ -2521,8 +2543,12 @@ BEGIN
 
         UPDATE public.medicine_requests
            SET status = 'completed',
-               fulfilled_at = NOW()
+               fulfilled_at = NOW(),
+               budget_reserved = FALSE
          WHERE request_id = p_medicine_request_id;
+        GET DIAGNOSTICS v_updated_count = ROW_COUNT;
+        IF v_updated_count <> 1 THEN
+            RAISE EXCEPTION 'The medicine request could not be marked completed.';
 
         IF v_request.budget_reserved AND v_request.benefit_year IS NOT NULL THEN
             SELECT COALESCE(SUM(item.unit_price * item.quantity), 0)
@@ -2542,6 +2568,30 @@ BEGIN
            AND medicine.id = distribution_item.medicine_id;
     END IF;
 
+    v_year := EXTRACT(YEAR FROM timezone('Asia/Manila', p_distribution_date))::INTEGER;
+    INSERT INTO public.beneficiary_annual_benefits (requester_id, benefit_year)
+    VALUES (v_beneficiary.profile_id, v_year)
+    ON CONFLICT (requester_id, benefit_year) DO NOTHING;
+
+    SELECT benefit.limit_amount, benefit.used_amount
+      INTO v_limit, v_used
+      FROM public.beneficiary_annual_benefits AS benefit
+     WHERE benefit.requester_id = v_beneficiary.profile_id
+       AND benefit.benefit_year = v_year
+     FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'The beneficiary annual benefit could not be loaded.';
+    END IF;
+    IF v_used + v_total > v_limit THEN
+        RAISE EXCEPTION 'This dispensing exceeds the beneficiary''s remaining annual limit of ₱%.',
+            GREATEST(v_limit - v_used, 0);
+    END IF;
+
+    UPDATE public.beneficiary_annual_benefits
+       SET used_amount = used_amount + v_total,
+           updated_at = NOW()
+     WHERE requester_id = v_beneficiary.profile_id
+       AND benefit_year = v_year;
     UPDATE public.distribution_transactions
        SET benefit_requester_id = CASE WHEN v_total > 0 THEN v_beneficiary.profile_id END,
            benefit_year = CASE WHEN v_total > 0 THEN v_year END,

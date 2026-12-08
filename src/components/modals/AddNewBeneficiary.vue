@@ -76,7 +76,6 @@ async function saveBeneficiary() {
       birth_date: form.birth_date || null,
       sex: form.sex || null,
       registration_date: form.registration_date,
-      eligibility: form.eligibility,
       next_dispensing_date: form.next_dispensing_date || null,
       contact_number: form.contact_number.trim() || null,
       address: form.address.trim() || null,
