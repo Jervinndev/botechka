@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
                     <div class="p-2 bg-blue-100/70 rounded-lg">
                         <TriangleAlert size="22" class="text-blue-700" />
                     </div>
-                    <p class="text-sm font-medium">Medincine Shortage</p>
+                    <p class="text-sm font-medium">Medicine Shortage</p>
                 </div>
                 <h1 class="text-2xl font-black text-gray-700 mt-2">{{ medicineShortageCount }}</h1>
                 <div class="flex items-center justify-between gap-2 mt-6">
