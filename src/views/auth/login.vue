@@ -134,18 +134,11 @@ onMounted(() => {
                             Keeping
                             Communities Healthy."
                         </h1>
-                        <p class="text-gray-300 2xl:w-xl mt-3 font-inter text-center">Walang Bayad, Para sa
-                            Kalusugan ng
-                            Lahat.
-                            syempre
-                            ganon yun
-                            eh
-                            pilipino
-                            tayo mabilis kasi pag libre try nyo kainin gamot sabay sabay.
+                        <p class="text-gray-300 2xl:w-xl mt-3 font-inter text-center">Kapag libre ang gamutan, nabibigyan ng bagong pag-asa <br> ang bawat pamilyang lumalaban.
                         </p>
                     </div>
                 </div>
-                <p class="text-gray-300 font-inter pt-5 ">&copy; 2026 RHU-BoTechKa. All rights reserved.</p>
+                <p class="text-gray-300 font-inter pt-5 ">&copy; 2026 BoTechKa. All rights reserved.</p>
             </div>
         </div>
         <div class="w-full h-screen bg-gray-100 flex items-center justify-center p-4">

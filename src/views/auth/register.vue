@@ -59,7 +59,7 @@ async function handleSubmit() {
             email: email.value,
             password: password.value,
             firstName: firstName.value,
-            middleName: middleName.value,
+            middleName: middleName.value || null,
             lastName: lastName.value,
             contactNumber: contactNumber.value,
             barangay: selectedBarangay.value
@@ -146,12 +146,17 @@ onMounted(() => {
                                 class="bg-gray-50 w-full border border-gray-200 rounded-lg p-2 focus:outline-none focus:border-none focus:ring-2 focus:ring-blue-700"
                                 placeholder="eg. John Juan" required>
                         </div>
-                        <div class="flex flex-col gap-1">
-                            <label for="middleName" class="text-[#404040] font-inter text-sm font-medium">Middle
-                                name <span class="text-red-500">*</span></label>
-                            <input v-model="middleName" type="text" id="middleName"
+                       <div class="flex flex-col gap-1">
+                            <label for="middleName" class="text-[#404040] font-inter text-sm font-small">
+                                Middle name <span class="text-gray-400">(Optional)</span>
+                            </label>
+                            <input
+                                v-model="middleName"
+                                type="text"
+                                id="middleName"
                                 class="bg-gray-50 w-full border border-gray-200 rounded-lg p-2 focus:outline-none focus:border-none focus:ring-2 focus:ring-blue-700"
-                                placeholder="eg. Anain">
+                                placeholder="eg. Anain"
+                            >
                         </div>
                     </div>
                     <div class="flex flex-col gap-1 col-span-2 2xl:col-span-1">
