@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { Pencil, Eye, Archive, RotateCcw, X, Check, Trash2 } from '@lucide/vue'
+import { Pencil, Eye, Archive, RotateCcw, X, Check } from '@lucide/vue'
 import Addnewbeneficiary from '../../components/modals/AddNewBeneficiary.vue'
-import { deleteBeneficiary, getBeneficiaries, setBeneficiaryEligibility } from '../../services/Beneficiaries'
+import { getBeneficiaries, setBeneficiaryEligibility } from '../../services/Beneficiaries'
 import { setRecordArchived } from '../../services/Archive'
 import { supabase } from '../../supabase/supabase'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
@@ -89,23 +89,6 @@ async function updateEligibility(beneficiary, eligibility) {
     }
 }
 
-async function removeBeneficiary(beneficiary) {
-    if (!window.confirm(`Permanently delete ${getFullName(beneficiary)}? This cannot be undone.`)) return
-
-    errorMessage.value = ''
-    try {
-        const result = await deleteBeneficiary(beneficiary.beneficiary_id)
-        if (result.error) throw result.error
-        if (selectedBeneficiary.value?.beneficiary_id === beneficiary.beneficiary_id) {
-            selectedBeneficiary.value = null
-        }
-        await fetchBeneficiaries()
-    } catch (error) {
-        console.error('Unable to delete beneficiary:', error)
-        errorMessage.value = error.message || 'Unable to delete this beneficiary.'
-    }
-}
-
 function openEdit(beneficiary) {
     selectedBeneficiary.value = beneficiary
     isEditModalOpen.value = true
@@ -116,13 +99,24 @@ function closeEdit() {
     selectedBeneficiary.value = null
 }
 
+function toSentenceCase(value) {
+    if (!value) return '—'
+
+    return String(value)
+        .toLowerCase()
+        .replace(/\b\w/g, char => char.toUpperCase())
+}
+
 function getFullName(beneficiary) {
     return [
         beneficiary.first_name,
         beneficiary.middle_name,
         beneficiary.last_name,
         beneficiary.suffix
-    ].filter(Boolean).join(' ')
+    ]
+        .filter(Boolean)
+        .map(name => toSentenceCase(name))
+        .join(' ')
 }
 
 function getAge(birthDate) {
@@ -212,8 +206,10 @@ onUnmounted(() => {
         <div class="w-full rounded-xl mt-4">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center justify-center gap-2 font-inter">
-                    <button v-for="type in ['All', 'PWD', 'Regular', 'Senior']" :key="type" type="button"
-                        @click="selectedType = type" :class="selectedType === type
+                    <button v-for="type in ['All', 'Regular', 'Minor', 'Senior', 'PWD']" :key="type"
+                        type="button"
+                        @click="selectedType = type"
+                        :class="selectedType === type
                             ? 'border-[#2638ff] bg-blue-700 text-white'
                             : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-100'"
                         class="rounded-full border px-4 py-1.5 text-sm transition">
@@ -304,11 +300,7 @@ onUnmounted(() => {
                                         class="rounded-lg border border-red-200 p-1.5 text-red-700 transition hover:bg-red-50">
                                         <X size="18" />
                                     </button>
-                                    <button title="Delete" @click="removeBeneficiary(beneficiary)"
-                                        class="rounded-lg border border-red-200 p-1.5 text-red-700 transition hover:bg-red-50">
-                                        <Trash2 size="18" />
-                                    </button>
-                                </div>
+                                                                    </div>
                             </td>
                         </tr>
                     </tbody>
