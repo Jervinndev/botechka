@@ -345,7 +345,7 @@ onUnmounted(() => {
                     </button>
                 </div>
                 <VueDatePicker v-model="dateRange" range :partial-range="false" :enable-time-picker="true"
-                    placeholder="From - To" auto-apply class="min-w-[260px]" />
+                    placeholder="From - To" auto-apply class="min-w-[350px]" />
             </div>
             <div
                 class="flex items-center justify-between gap-4 mt-4 p-2 rounded-md bg-white 2xl:w-fit w-full font-inter text-sm">
@@ -618,15 +618,37 @@ onUnmounted(() => {
                         class="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
                         <X :size="18" />
                     </button>
+
+                    
                 </div>
                 <dl class="mt-5 grid gap-4 sm:grid-cols-2">
+                    <div>
+                    <dt class="text-xs text-gray-500">Status</dt>
+                    <dd class="mt-1">
+                        <span
+                            :class="{
+                                'bg-green-100 text-green-700': !isLowStock(selectedMedicine) && !isOutOfStock(selectedMedicine),
+                                'bg-yellow-100 text-yellow-700': isLowStock(selectedMedicine),
+                                'bg-red-100 text-red-700': isOutOfStock(selectedMedicine)
+                            }"
+                            class="inline-flex rounded-full px-3 py-1 text-xs font-medium"
+                        >
+                            {{ isOutOfStock(selectedMedicine)
+                                ? 'Out of Stock'
+                                : isLowStock(selectedMedicine)
+                                    ? 'Low Stock'
+                                    : 'Available'
+                            }}
+                        </span>
+                    </dd>
+                </div>
                     <div>
                         <dt class="text-xs text-gray-500">Category</dt>
                         <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.category }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-gray-500">Available stock</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.quantity }} {{ selectedMedicine.unit }}
+                        <dt class="text-xs text-gray-500">Quantity</dt>
+                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.quantity }}
                         </dd>
                     </div>
                     <div>
@@ -635,12 +657,11 @@ onUnmounted(() => {
                     </div>
                     <div>
                         <dt class="text-xs text-gray-500">Restock level</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.restock_level ?? 10 }} {{
-                            selectedMedicine.unit }}</dd>
+                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.restock_level ?? 10 }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-gray-500">Dosage</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.dosage }}</dd>
+                        <dt class="text-xs text-gray-500">Dosage / Unit</dt>
+                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.dosage }} / {{ selectedMedicine.unit }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-gray-500">Batch number</dt>
@@ -649,6 +670,12 @@ onUnmounted(() => {
                     <div>
                         <dt class="text-xs text-gray-500">Supplier</dt>
                         <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.supplier }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Manufacturing Date</dt>
+                        <dd class="mt-1 text-sm font-medium">
+                            {{ formatDisplayDate(selectedMedicine.manufacturing_date) }}
+                        </dd>
                     </div>
                     <div>
                         <dt class="text-xs text-gray-500">Expiration date</dt>
