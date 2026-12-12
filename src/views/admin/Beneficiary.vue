@@ -76,10 +76,13 @@ async function updateEligibility(beneficiary, eligibility) {
     try {
         const result = await setBeneficiaryEligibility(beneficiary.beneficiary_id, eligibility)
         if (result.error) throw result.error
+        const updatedBeneficiary = { ...beneficiary, ...result.data }
+        beneficiaries.value = beneficiaries.value.map((item) =>
+            item.beneficiary_id === beneficiary.beneficiary_id ? updatedBeneficiary : item
+        )
         if (selectedBeneficiary.value?.beneficiary_id === beneficiary.beneficiary_id) {
-            selectedBeneficiary.value = result.data
+            selectedBeneficiary.value = updatedBeneficiary
         }
-        await fetchBeneficiaries()
     } catch (error) {
         console.error(`Unable to ${eligibility.toLowerCase()} beneficiary:`, error)
         errorMessage.value = error.message || 'Unable to update beneficiary eligibility.'
@@ -146,14 +149,36 @@ function formatCurrency(value) {
     })}`
 }
 
-onMounted(fetchBeneficiaries)
+function handleBeneficiaryChange(payload) {
+    if (payload.eventType === 'UPDATE') {
+        const updatedBeneficiary = payload.new
+        beneficiaries.value = beneficiaries.value
+            .filter((beneficiary) => !(
+                beneficiary.beneficiary_id === updatedBeneficiary.beneficiary_id
+                && updatedBeneficiary.archived_at
+            ))
+            .map((beneficiary) => beneficiary.beneficiary_id === updatedBeneficiary.beneficiary_id
+                ? { ...beneficiary, ...updatedBeneficiary }
+                : beneficiary)
+
+        if (selectedBeneficiary.value?.beneficiary_id === updatedBeneficiary.beneficiary_id) {
+            selectedBeneficiary.value = updatedBeneficiary.archived_at
+                ? null
+                : { ...selectedBeneficiary.value, ...updatedBeneficiary }
+        }
+        return
+    }
+
+    fetchBeneficiaries()
+}
+
 let beneficiariesChannel
 
 onMounted(() => {
     fetchBeneficiaries()
     beneficiariesChannel = supabase
         .channel('beneficiaries-management')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'beneficiaries' }, fetchBeneficiaries)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'beneficiaries' }, handleBeneficiaryChange)
         .subscribe()
 })
 
