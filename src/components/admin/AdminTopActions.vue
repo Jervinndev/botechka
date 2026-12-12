@@ -4,7 +4,7 @@ import { Bell, Check, ChevronDown, LogOut, Settings, X } from '@lucide/vue'
 import { useRouter } from 'vue-router'
 import { getMyProfile, signOutUser } from '../../services/Authservices'
 import { supabase } from '../../supabase/supabase'
-import { formatDisplayDate } from '../../utils/dates.js'
+import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dates.js'
 import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '../../utils/expiryAlerts.js'
 
 const router = useRouter()
@@ -175,8 +175,8 @@ async function logout() {
     }
 }
 
-function formatDate(value) {
-    return formatDisplayDate(value)
+function formatDate(value, isDistribution = false) {
+    return isDistribution ? formatDisplayDateTime(value) : formatDisplayDate(value)
 }
 
 function handleConfigurationUpdated() {
@@ -250,7 +250,9 @@ onUnmounted(() => {
                             <span>
                                 <span class="block text-sm font-semibold text-slate-800">{{ item.title }}</span>
                                 <span class="mt-1 block text-xs text-slate-600">{{ item.description }}</span>
-                                <span class="mt-1 block text-[11px] text-slate-400">{{ formatDate(item.date) }}</span>
+                                <span class="mt-1 block whitespace-pre-line text-[11px] leading-4 text-slate-400">
+                                    {{ formatDate(item.date, item.href === '/distribution') }}
+                                </span>
                             </span>
                             <Check v-if="isRead(item.id)" :size="15" class="mt-1 shrink-0 text-emerald-600" />
                             <span v-else class="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-600"></span>

@@ -7,7 +7,7 @@ import Requestbeneficiarymodal from '../../components/modals/Requestbeneficiarym
 import { getMyBeneficiaryDashboardData } from '../../services/BeneficiaryDashboard.js'
 import { getMyMedicineRequests } from '../../services/MedicineRequests.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
-import { formatDisplayDate } from '../../utils/dates.js'
+import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dates.js'
 import { supabase } from '../../supabase/supabase.js'
 
 const requests = ref([])
@@ -56,7 +56,7 @@ function formatDispensingDate(date) {
 }
 
 function formatDistributionDate(date) {
-    return formatDisplayDate(date)
+    return formatDisplayDateTime(date)
 }
 
 function formatCurrency(value) {
@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
                         <p class="text-sm font-semibold text-gray-900">
                             {{ `DIST-${String(transaction.distribution_transaction_id).padStart(4, '0')}` }}
                         </p>
-                        <p class="mt-0.5 text-xs text-gray-500">{{ formatDistributionDate(transaction.distribution_date)
+                        <p class="mt-0.5 whitespace-pre-line text-xs leading-4 text-gray-500">{{ formatDistributionDate(transaction.distribution_date)
                         }}</p>
                     </div>
                     <span class="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
@@ -383,7 +383,7 @@ onBeforeUnmount(() => {
                             <td class="whitespace-nowrap px-4 py-4 text-sm font-semibold text-gray-900">
                                 {{ `DIST-${String(transaction.distribution_transaction_id).padStart(4, '0')}` }}
                             </td>
-                            <td class="whitespace-nowrap px-4 py-4">
+                            <td class="whitespace-pre-line px-4 py-4 leading-5">
                                 <p class="text-sm text-gray-700">{{
                                     formatDistributionDate(transaction.distribution_date) }}</p>
                             </td>

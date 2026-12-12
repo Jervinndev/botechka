@@ -93,13 +93,24 @@ export async function getAllMedicineRequests() {
     return (data || []).map(withRequestItems)
 }
 
-export async function getActiveMedicineRequestsForBeneficiary(requesterId) {
-    if (!requesterId) throw new Error('Choose a beneficiary with a linked account to check existing requests.')
+export async function getActiveMedicineRequestsForBeneficiary(beneficiaryId) {
+    if (!beneficiaryId) throw new Error('Choose a beneficiary to check existing requests.')
+
+    const { data: beneficiary, error: beneficiaryError } = await supabase
+        .from('beneficiaries')
+        .select('profile_id')
+        .eq('beneficiary_id', beneficiaryId)
+        .maybeSingle()
+
+    if (beneficiaryError) throw new Error(beneficiaryError.message)
+    if (!beneficiary?.profile_id) {
+        throw new Error('This beneficiary has no linked account, so existing requests cannot be checked.')
+    }
 
     const { data, error } = await supabase
         .from('medicine_requests')
         .select(requestFields)
-        .eq('requester_id', requesterId)
+        .eq('requester_id', beneficiary.profile_id)
         .in('status', ['pending', 'approved', 'ready_to_dispense'])
         .order('created_at', { ascending: false })
 

@@ -3,6 +3,18 @@ const displayDateFormatter = new Intl.DateTimeFormat('en-US', {
     day: '2-digit',
     year: 'numeric'
 })
+const displayTransactionDateFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+})
+const displayTransactionTimeFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Manila',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+})
 
 export function formatDisplayDate(value, fallback = '—') {
     if (value === null || value === undefined || value === '') return fallback
@@ -30,6 +42,15 @@ export function formatDisplayDate(value, fallback = '—') {
     }
 
     return Number.isNaN(date.getTime()) ? fallback : displayDateFormatter.format(date)
+}
+
+export function formatDisplayDateTime(value, fallback = '—') {
+    if (value === null || value === undefined || value === '') return fallback
+
+    const date = value instanceof Date ? value : new Date(value)
+    if (Number.isNaN(date.getTime())) return fallback
+
+    return `${displayTransactionDateFormatter.format(date)}\n${displayTransactionTimeFormatter.format(date)}`
 }
 
 export function getLocalDateString(date = new Date()) {

@@ -6,7 +6,7 @@ import {
 } from '@lucide/vue'
 import { supabase } from '../../supabase/supabase'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
-import { formatDisplayDate } from '../../utils/dates.js'
+import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dates.js'
 import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '../../utils/expiryAlerts.js'
 
 const notifications = ref([])
@@ -155,8 +155,8 @@ function notificationIcon(item) {
     return PackagePlus
 }
 
-function formatRelativeDate(date) {
-    return formatDisplayDate(date)
+function formatRelativeDate(date, isDistribution = false) {
+    return isDistribution ? formatDisplayDateTime(date) : formatDisplayDate(date)
 }
 
 function savePreferences() {
@@ -251,7 +251,9 @@ onMounted(() => {
                     </router-link>
                 </div>
                 <div class="flex shrink-0 items-center gap-2 pt-1">
-                    <span class="text-xs text-slate-400">{{ formatRelativeDate(item.date) }}</span>
+                    <span class="whitespace-pre-line text-xs leading-4 text-slate-400">
+                        {{ formatRelativeDate(item.date, item.category === 'Distributions') }}
+                    </span>
                     <span v-if="!isRead(item.id)" class="h-2 w-2 rounded-full bg-indigo-500"></span>
                     <button v-if="!isRead(item.id)" type="button" @click="markRead(item.id)"
                         :aria-label="`Mark ${item.title} as read`"
