@@ -1,7 +1,8 @@
 <script setup>
-import botikaLogo from '../../assets/BotikaBLUE-CcOSGtx9.png'
-import { LaptopMinimal, Menu, X, Globe, ChevronDown, Home, Info, Wrench, FileText, HelpCircle, Mail, LogIn, LayoutGrid } from '@lucide/vue'
-import { ref, onMounted, onUnmounted } from 'vue'
+import botikaBlueLogo from '../../assets/BotikaBLUE-CcOSGtx9.png'
+import botikaWhiteLogo from '../../assets/BotikaWHITE-B0wYbg7D.png'
+import { LaptopMinimal, Menu, X, Globe, ChevronDown, Home, Info, Wrench, FileText, HelpCircle, Mail, LogIn, LayoutGrid, Camera, MapPin } from '@lucide/vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { signOutUser, getSessionUser } from '../../services/Authservices'
 import { useRoute, useRouter } from 'vue-router'
 import LoadingModal from '../../components/modals/loading.vue'
@@ -13,6 +14,8 @@ const userRole = ref('')
 const Isloading = ref(false)
 const Iscollapsed = ref(true)
 const IsScrolled = ref(false)
+const isTransparentHeader = computed(() => route.path === '/' && !IsScrolled.value)
+const showTopInfo = computed(() => ['/', '/about'].includes(route.path) && !IsScrolled.value)
 
 const handleScroll = () => {
     if (window.scrollY > 20) {
@@ -31,7 +34,20 @@ const navLinks = [
     { label: 'Contact', to: { path: '/', hash: '#contact' }, icon: Mail },
 ]
 
+const serviceMenuLinks = [
+    { label: 'Medicine inventory', hash: '#service-medicine-inventory' },
+    { label: 'Expiry monitoring', hash: '#service-expiry-monitoring' },
+    { label: 'Dispensing records', hash: '#service-dispensing-records' },
+    { label: 'Inventory analytics', hash: '#service-inventory-analytics' },
+    { label: 'Alerts and reports', hash: '#service-alerts-and-reports' },
+    { label: 'Restock coordination', hash: '#service-restock-coordination' },
+]
+
 function isActive(link) {
+    if (link.label === 'Services' && route.path === '/' && route.hash.startsWith('#service-')) {
+        return true
+    }
+
     if (link.to.hash) {
         return route.path === link.to.path && route.hash === link.to.hash
     }
@@ -112,36 +128,87 @@ onUnmounted(() => {
 
 <template>
     <LoadingModal v-if="Isloading" />
-    <header class="w-full fixed top-0 z-50 font-sans bg-white backdrop-blur-2xl"
-        :class="IsScrolled ? 'border-b border-black/5' : ''">
-        <div class="max-w-7xl mx-auto w-full flex items-center justify-between 2xl:px-0 px-4 py-2.5">
-            <router-link to="/" class="flex items-center gap-2">
-                <img :src="botikaLogo" alt="RHUBoTechka logo" class="w-30 h-12 object-contain">
-            </router-link>
+    <header class="fixed top-0 z-50 w-full font-sans antialiased backdrop-blur-2xl transition-colors duration-200"
+        :class="isTransparentHeader ? 'bg-transparent' : 'border-b border-slate-200 bg-white/95'">
+        <div v-if="showTopInfo" class="hidden border-b border-slate-100 bg-white px-4 py-4 text-slate-700 xl:block">
 
-            <nav class="2xl:flex hidden items-center justify-center gap-8 py-3 font-outfit text-sm text-gray-500">
-                <router-link v-for="link in navLinks" :key="link.label" :to="link.to"
-                    class="relative pb-1 group transition-colors"
-                    :class="isActive(link) ? 'text-blue-700 font-semibold' : 'hover:text-blue-700'">
-                    {{ link.label }}
-                    <span
-                        class="absolute bottom-0 left-0 w-full h-0.5 bg-blue-700 rounded-full transition-transform duration-300 origin-center"
-                        :class="isActive(link) ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'"></span>
+            <div class="mx-auto max-w-7xl flex w-full justify-between items-center gap-2">
+                <router-link to="/" class="flex items-center gap-2">
+                    <img :src="botikaBlueLogo" alt="RHUBoTechka logo"
+                        class="w-30 h-12 object-contain">
                 </router-link>
+                <div>
+                    <div class="flex items-end justify-end gap-2.5" aria-hidden="true">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#2032FF] text-white">
+                            <span class="text-lg font-bold leading-none">f</span>
+                        </span>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#2032FF] text-white">
+                            <MapPin :size="17" />
+                        </span>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#2032FF] text-white">
+                            <Camera :size="17" />
+                        </span>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#2032FF] text-white">
+                            <span class="text-xs font-bold leading-none">in</span>
+                        </span>
+                    </div>
+                    <p class="flex items-center justify-center gap-1.5 text-center text-xs sm:text-sm">
+                        <MapPin :size="14" class="shrink-0 text-[#E88832]" />
+                        Barangay Calumpang, Binangonan, Rizal
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div
+            class="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-2.5 sm:px-8 xl:justify-between 2xl:px-0">
+            <router-link to="/" class="xl:hidden flex items-center">
+                <img :src="isTransparentHeader ? botikaWhiteLogo : botikaBlueLogo" alt="RHUBoTechka logo"
+                    class="h-10 w-28 object-contain">
+            </router-link>
+            <nav class="xl:flex hidden items-center justify-center gap-8 py-3 font-outfit text-sm transition-colors"
+                :class="isTransparentHeader ? 'text-white' : 'text-slate-600'">
+                <div v-for="link in navLinks" :key="link.label" class="group relative">
+                    <router-link :to="link.to"
+                        class="relative inline-flex items-center gap-1 pb-1 transition-colors" :class="isActive(link)
+                            ? (isTransparentHeader ? 'font-semibold text-white' : 'font-semibold text-[#2032FF]')
+                            : (isTransparentHeader ? 'hover:text-blue-100' : 'hover:text-[#2032FF]')"
+                        :aria-haspopup="link.label === 'Services' ? 'true' : undefined"
+                        :aria-controls="link.label === 'Services' ? 'services-menu' : undefined">
+                        {{ link.label }}
+                        <ChevronDown v-if="link.label === 'Services'" :size="14" aria-hidden="true"
+                            class="transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180" />
+                        <span
+                            class="absolute bottom-0 left-0 h-0.5 w-full origin-center rounded-full transition-transform duration-300"
+                            :class="isActive(link) ? 'scale-x-100 bg-[#19ff15]' : 'scale-x-0 bg-[#19ff15] group-hover:scale-x-100 group-focus-within:scale-x-100'"></span>
+                    </router-link>
+
+                    <div v-if="link.label === 'Services'" id="services-menu"
+                        class="invisible absolute left-1/2 top-full z-[60] w-64 -translate-x-1/2 pt-2 opacity-0 transition-all duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                        <div class="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 shadow-xl">
+                            <router-link v-for="service in serviceMenuLinks" :key="service.hash"
+                                :to="{ path: '/', hash: service.hash }"
+                                class="block rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-blue-50 hover:text-[#2032FF] focus-visible:bg-blue-50 focus-visible:text-[#2032FF] focus-visible:outline-none">
+                                {{ service.label }}
+                            </router-link>
+                        </div>
+                    </div>
+                </div>
             </nav>
 
-            <div class="2xl:flex hidden items-center gap-3 font-outfit">
+            <div class="xl:flex hidden items-center gap-3 font-outfit">
                 <button @click="handleAuthAction" :disabled="Isloading"
-                    class="bg-gray-100 hover:bg-white/20 text-gray-700 font-regular px-4 py-2 rounded-lg border border-white/20 text-sm transition-all">
+                    class="rounded-lg border px-4 py-2 text-sm font-regular transition-all" :class="isTransparentHeader
+                        ? 'border-white/30 bg-white/10 text-white hover:bg-white/20'
+                        : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'">
                     {{ Isloading ? 'Logging out...' : (isLoggedIn ? 'Logout' : 'Sign in') }}
                 </button>
                 <button @click="handleGetStarted"
-                    class="bg-blue-700 hover:bg-blue-900 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-all">
+                    class="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-[#1728db]">
                     {{ isLoggedIn ? 'Dashboard' : 'Get started' }}
                 </button>
             </div>
 
-            <div class="2xl:hidden flex bg-white rounded-lg p-2">
+            <div class="xl:hidden flex rounded-lg bg-white p-2.5">
                 <Menu v-if="Iscollapsed" @click="toggle" class="text-black" />
                 <X v-else @click="toggle" class="text-black" />
             </div>
@@ -151,7 +218,7 @@ onUnmounted(() => {
         <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0 -translate-y-2"
             enter-to-class="opacity-100 translate-y-0" leave-active-class="transition duration-150 ease-in"
             leave-from-class="opacity-100 translate-y-0" leave-to-class="opacity-0 -translate-y-2">
-            <div v-if="!Iscollapsed" class="2xl:hidden w-full bg-white border-b border-gray-200 overflow-hidden">
+            <div v-if="!Iscollapsed" class="xl:hidden w-full bg-white border-b border-gray-200 overflow-hidden">
                 <nav class="flex flex-col p-3">
                     <router-link v-for="link in navLinks" :key="link.label" :to="link.to" @click="toggle"
                         class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-outfit transition-colors"

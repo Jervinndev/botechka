@@ -1,112 +1,135 @@
 <script setup>
-import homeIllustration from '../assets/Vector(1).png'
-import Phone from '../assets/Frame 96 (1).png'
+import { computed, onMounted, ref } from 'vue'
 import {
-    ShieldCheck, NotebookPen, Activity, CalendarClock, Pill, Van, TrendingUp
-    , Mail, Stethoscope, CircleUser, ShoppingBag, MessageSquare
-
+    Activity,
+    ArrowRight,
+    CalendarClock,
+    CircleUser,
+    Mail,
+    MapPin,
+    MessageSquare,
+    NotebookPen,
+    Pill,
+    ShieldCheck,
+    ShoppingBag,
+    Stethoscope,
+    TrendingUp,
+    Van
 } from '@lucide/vue'
-import { ref, computed, onMounted } from 'vue'
-import { getBeneficiaryCount } from '../services/Beneficiaries' // tugma sa pangalan ng file
+import homeIllustration from '../assets/Vector(1).png'
+import pharmacyPhoto from '../assets/Botikangbayan-BlXzJ0En.jpg'
+import botikaLogo from '../assets/BotikaBLUE-CcOSGtx9.png'
+import municipalSeal from '../assets/514063935_748733631005529_1252534846408288334_n(1).jpg'
+import { getBeneficiaryCount } from '../services/Beneficiaries'
 
-const MAX_AVATARS = 4
 const total = ref(0)
+const beneficiaryCountLabel = computed(() => total.value.toLocaleString('en-PH'))
 
 onMounted(async () => {
     const { count } = await getBeneficiaryCount()
     total.value = count ?? 0
 })
 
-const extra = computed(() => Math.max(total.value - MAX_AVATARS, 0))
-
-const forWhom = [
+const audiences = [
     {
-        title: 'BENEFICIARIES',
-        description: 'Senior citizens, PWDs, and regular qualified residents receiving free medicines from the Botika ng Bayan.',
-        icon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-        rotation: '-rotate-4'
+        title: 'Residents and beneficiaries',
+        description: 'Clearer access to medicine information and organized beneficiary records.',
+        icon: CircleUser
     },
     {
-        title: 'PHARMACIST & STAFF',
-        description: 'The frontline personnel managing daily inventory, medicine dispensing, and record-keeping.',
-        icon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>`,
-        rotation: 'rotate-4'
+        title: 'Botika ng Bayan staff',
+        description: 'Practical tools for receiving, monitoring, and dispensing medicine stocks.',
+        icon: Stethoscope
     },
     {
-        title: 'LOCAL GOVERNMENT UNIT (LGU)',
-        description: 'Supports and manages public health programs and essential resources.',
-        icon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H5m14 0h2M5 21H3m8-14h.01M11 11h.01M11 15h.01M15 7h.01M15 11h.01M15 15h.01M7 7h.01"/></svg>`,
-        rotation: '-rotate-4'
-    },
-    {
-        title: 'BINANGONAN COMMUNITY',
-        description: 'The residents of Binangonan relying on accessible and dependable medicine supplies from the Botika ng Bayan.',
-        icon: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-4.13a4 4 0 100-8 4 4 0 000 8zm-6 8v-2a4 4 0 014-4h4a4 4 0 014 4v2H7z"/></svg>`,
-        rotation: 'rotate-4'
-    },
+        title: 'Local health program',
+        description: 'Reliable records that support public service and responsible planning.',
+        icon: ShieldCheck
+    }
 ]
 
-const faqs = ref([
+const features = [
     {
-        question: 'Do I need a prescription to receive medicine?',
-        answer: "A valid prescription may be required depending on the type of medicine requested and the health center's guidelines.",
-        open: false
-    },
-    {
-        question: 'Who is eligible to receive free medicine?',
-        answer: 'Qualified residents of Binangonan, including senior citizens, persons with disabilities (PWDs), and other eligible beneficiaries.',
-        open: false
-    },
-    {
-        question: 'How often can I receive medicine?',
-        answer: 'Medicine availability and release frequency depend on the prescribed dosage, available stocks, and Botika ng Bayan guidelines.',
-        open: false
-    },
-    {
-        question: 'What are the Botika ng Bayan operating hours?',
-        answer: 'Operating hours depend on the schedule set by the Botika ng Bayan. Please contact the staff for the latest schedule.',
-        open: false
-    },
-])
-
-
-const features = ref([
-    {
-        title: 'Free Medicine Dispensing',
-        description: 'Medicine dispensing is recorded for qualified beneficiaries — always free of charge.',
-        icon: Pill
-    },
-    {
-        title: 'Inventory Management',
-        description: 'Monitor medicine stock levels, batch numbers, and expiration dates in real time.',
-        icon: Van
-    },
-    {
-        title: 'Expiration Monitoring',
-        description: 'Batch-level expiry tracking with critical and warning alerts.',
+        id: 'service-medicine-inventory',
+        title: 'Medicine inventory',
+        description: 'Keep medicine quantities, batches, and stock movement organized in one place.',
         icon: ShoppingBag
     },
     {
-        title: 'Analytics',
-        description: 'Displays medicine usage, stock levels, and expiration status.',
-        icon: TrendingUp
-
-    },
-    {
-        title: 'Alerts & Notifications',
-        description: 'Receive alerts for low stock and medicines nearing expiration.',
+        id: 'service-expiry-monitoring',
+        title: 'Expiry monitoring',
+        description: 'Review medicine expiration dates and identify items that need attention.',
         icon: CalendarClock
     },
     {
-        title: 'Reports',
-        description: 'Generates detailed inventory, dispensing, expiration, and operational reports.',
+        id: 'service-dispensing-records',
+        title: 'Dispensing records',
+        description: 'Maintain clear records of medicine releases to qualified beneficiaries.',
+        icon: Pill
+    },
+    {
+        id: 'service-inventory-analytics',
+        title: 'Inventory analytics',
+        description: 'See useful summaries of stock levels, medicine usage, and dispensing activity.',
+        icon: TrendingUp
+    },
+    {
+        id: 'service-alerts-and-reports',
+        title: 'Alerts and reports',
+        description: 'Bring low-stock and near-expiry information into staff workflows.',
         icon: MessageSquare
-
+    },
+    {
+        id: 'service-restock-coordination',
+        title: 'Restock coordination',
+        description: 'Use inventory information to help prepare timely replenishment requests.',
+        icon: Van
     }
-])
+]
 
+const managementSteps = [
+    {
+        title: 'Receive and record',
+        description: 'Log incoming medicines with the details staff need to identify each stock batch.'
+    },
+    {
+        title: 'Monitor availability',
+        description: 'Review quantities and expiry information to understand what is ready for dispensing.'
+    },
+    {
+        title: 'Dispense responsibly',
+        description: 'Record releases to beneficiaries and keep stock movement visible.'
+    },
+    {
+        title: 'Review and replenish',
+        description: 'Use reports and low-stock information to support planning for future supply.'
+    }
+]
 
-const benepisyaryoSteps = ref([
+const visitGuidelines = [
+    {
+        title: 'Bring your prescription',
+        description: 'Bring your prescription or health record for review by Botika ng Bayan staff.',
+        icon: NotebookPen
+    },
+    {
+        title: 'Confirm eligibility',
+        description: 'Ask staff whether you qualify as a beneficiary and if any documents are needed.',
+        icon: CircleUser
+    },
+    {
+        title: 'Check medicine availability',
+        description: 'Staff will confirm the requested medicine and available stock before dispensing.',
+        icon: Pill
+    },
+    {
+        title: 'Keep dispensing records',
+        description: 'Staff records medicine releases to help maintain accurate inventory information.',
+        icon: ShieldCheck
+    }
+]
+
+const beneficiarySteps = [
     {
         num: '01',
         title: 'Consult',
@@ -115,553 +138,505 @@ const benepisyaryoSteps = ref([
     {
         num: '02',
         title: 'Receive',
-        desc: 'Receive the available medicine. Staff will follow FEFO (first expiry, first out) and record each dispense.'
+        desc: 'Staff will confirm availability and guide you through the dispensing process.'
     },
     {
         num: '03',
-        title: 'Monitor',
-        desc: 'Review updates on stock levels, and analytics.'
-    },
-    {
-        num: '04',
-        title: 'Analysis and Alerts',
-        desc: 'Get automatic alerts and analyticswhen supplies fall below safe thresholds.'
-    },
-    {
-        num: '05',
-        title: 'Replenish',
-        desc: 'Send restock requests directly to the Municipal Health Office.'
+        title: 'Keep your records updated',
+        desc: 'Your medicine dispensing and beneficiary records are documented in the system.'
     }
-])
+]
 
-const sistemaSteps = ref([
+const staffSteps = [
     {
         num: '01',
-        title: 'Sign in to the system',
-        desc: 'Enter your authorized account credentials to access the main dashboard.'
+        title: 'Sign in securely',
+        desc: 'Use your authorized account to open the management dashboard.'
     },
     {
         num: '02',
-        title: 'Review the inventory',
-        desc: 'Check the medicine list, including batch numbers, quantities, and expiration dates.'
+        title: 'Review medicine stocks',
+        desc: 'Check quantities, batch details, expiry dates, and inventory alerts.'
     },
     {
         num: '03',
-        title: 'Add new stock',
-        desc: 'Select Add New Item to record newly received medicines.'
+        title: 'Record dispensing',
+        desc: 'Document medicine releases so the inventory remains accurate.'
     },
     {
         num: '04',
-        title: 'Review Analytics and Alerts',
-        desc: 'Check which medicines are running low or nearing their stock thresholds.'
-    },
-    {
-        num: '05',
-        title: 'Submit a requisition',
-        desc: 'Prepare and submit a restock request to the Botika ng Bayan for the supplies you need.'
+        title: 'Plan replenishment',
+        desc: 'Review reports and prepare restock requests for medicines that need replenishing.'
     }
-])
-
-const avatars = [
-    'https://i.pravatar.cc/80?img=12',
-    'https://i.pravatar.cc/80?img=32',
-    'https://i.pravatar.cc/80?img=47',
-    'https://i.pravatar.cc/80?img=5',
 ]
 
+const faqs = ref([
+    {
+        question: 'Do I need a prescription to receive medicine?',
+        answer: "A valid prescription may be required depending on the medicine requested and the health center's guidelines.",
+        open: false
+    },
+    {
+        question: 'Who may qualify to receive medicine?',
+        answer: 'Eligibility depends on Botika ng Bayan guidelines. Please consult the staff to confirm your requirements.',
+        open: false
+    },
+    {
+        question: 'How can I check if a medicine is available?',
+        answer: 'Medicine availability may change as stocks are received and dispensed. Please contact or visit the Botika ng Bayan for the latest information.',
+        open: false
+    },
+    {
+        question: 'Where is the Botika ng Bayan located?',
+        answer: 'The Botika ng Bayan featured on this site serves the community in Barangay Calumpang, Binangonan, Rizal.',
+        open: false
+    }
+])
 </script>
 
-
 <template>
-    <section class="box-bg relative overflow-hidden bg-white bg-center bg-cover h-auto">
-        <div
-            class="relative w-full h-full flex items-center justify-center pt-25 2xl:pt-44 pb-6 transition-all duration-100">
-            <div class="mx-auto max-w-7xl w-full grid 2xl:grid-cols-2 md:grid-cols-2 grid-cols-1">
-                <div class="flex flex-col items-start gap-5 font-outfit max-w-xl 2xl:px-0 px-4">
-                    <div class="flex items-center gap-2 px-3 py-1 rounded-full w-fit bg-white border border-black/5">
-                        <div class="h-2 w-2 bg-blue-700 rounded-full">
-                            <div class="h-2 w-2 bg-blue-700 rounded-full animate-ping"></div>
-                        </div>
-                        <p class="text-gray-700 text-sm">Botika ng Bayan &middot; Binangonan, Rizal</p>
-                    </div>
+    <main class="home-page overflow-hidden bg-white antialiased">
+        <section class="relative isolate min-h-[850px] overflow-hidden bg-[#2032FF]">
+            <img :src="pharmacyPhoto" alt="" aria-hidden="true"
+                class="absolute inset-0 h-full w-full object-cover object-[68%_center]" />
+            <div
+                class="absolute inset-0 bg-gradient-to-b from-[#2032FF] via-[#2032FF]/85 to-[#2032FF]/45 lg:bg-gradient-to-r lg:from-[#2032FF] lg:via-[#2032FF]/95 lg:via-55% lg:to-[#2032FF]/20">
+            </div>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#101d68]/35 via-transparent to-[#2032FF]/20"></div>
 
-                    <h1 class="text-4xl 2xl:text-6xl font-black font-FiraSans leading-10 2xl:leading-18 text-black/70">
-                        Smart <span class="text-blue-700">Medicine Management</span> for Botika ng Bayan.
+            <div
+                class="relative mx-auto grid min-h-[680px] max-w-7xl items-center px-5 2xl:px-0 pb-14 pt-28 md:pb-20 lg:grid-cols-2 lg:pt-56">
+                <div class="max-w-2xl text-white">
+                    <p
+                        class="inline-flex items-center gap-2 rounded-full text-xs font-normal tracking-wide text-white backdrop-blur-md sm:text-sm">
+                        <span class="h-2 w-2 rounded-full bg-white"></span>
+                        Botika ng bayan · Binangonan, rizal
+                    </p>
+                    <h1
+                        class="mt-6 max-w-xl text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+                        Medicine management,
+                        <span class="text-blue-100">with care and clarity.</span>
                     </h1>
-
-                    <p class="text-gray-700 leading-7 font-poppins 2xl:text-lg text-md ">
-                        BoTechka simplifies medicine inventory management and dispensing for Botika ng Bayan in
-                        Binangonan, Rizal.
-                    </p>
-
-                    <div class="grid 2xl:grid-cols-2 md:grid-cols-2 grid-cols-2 2xl:w-fit gap-3 text-md w-full">
-                        <router-link to="/#services"
-                            class="flex items-center justify-center 2xl:p-3 p-2.5 w-full 2xl:w-35 rounded-xl bg-blue-700 text-white font-semibold hover:bg-blue-800 transition-colors">
-                            View Services
-                        </router-link>
-                        <router-link to="/register"
-                            class="flex items-center justify-center 2xl:p-3 p-2.5 w-full 2xl:w-30 rounded-xl bg-gray-100 text-gray-900 hover:bg-blue-50 transition-colors">
-                            Get Started
-                        </router-link>
-                    </div>
-
-                    <div class="flex items-center gap-3 pt-2">
-                        <div class="flex items-center -space-x-3">
-                            <img v-for="(avatar, index) in avatars" :key="avatar" :src="avatar" alt="Beneficiary"
-                                class="avatar-float h-11 w-11 rounded-full border-2 border-white object-cover shadow-md bg-gray-200"
-                                :style="{ animationDelay: `${(index + 1) * 0.4}s` }" />
-
-                            <div v-if="extra > 0"
-                                class="avatar-float flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-blue-700 text-xs font-semibold text-white shadow-md"
-                                :style="{ animationDelay: `${MAX_AVATARS * 0.4}s` }">
-                                +{{ extra }}
-                            </div>
-                        </div>
-                        <p v-if="total > 0" class="font-inter text-sm text-gray-700">
-                            {{ total }} beneficiaries served in Binangonan
-                        </p>
-                    </div>
-                </div>
-
-                <div class="relative h-full top-0 flex flex-1 items-center justify-center 2xl:pt-0 pt-8 p-4">
-                    <img :src="homeIllustration" alt="Botika ng Bayan illustration" class="w-full object-cover" />
-                    <img :src="Phone" alt="" class="absolute 2xl:h-100 h-50 right-0">
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="w-full flex items-center justify-center px-6 md:px-10 2xl:py-20 py-6 transition-all duration-100">
-        <div class="max-w-7xl mx-auto w-full flex item-center justify-center gap-2">
-            <img src="/src/assets/Screenshot 2026-08-04 113304(2).png" alt=""
-                class="2xl:h-18 h-14 mt-1.5 object-contain opacity-60 hover:opacity-100 transition-all duration-300">
-            <img src="/src/assets/514063935_748733631005529_1252534846408288334_n(1).jpg" alt=""
-                class="2xl:h-20 h-16 opacity-60 hover:opacity-100 transition-all duration-300">
-            <img src="/src/assets/Logos-CMuNcTmc.png" alt=""
-                class="2xl:h-20 h-16 opacity-60 hover:opacity-100 transition-all duration-300">
-        </div>
-    </section>
-
-    <!-- SERVICES -->
-    <section ref="services" id="services"
-        class="w-full flex items-center justify-center px-6 md:px-10 pt-16 pb-20 2xl:pt-20 2xl:pb-28 bg-white transition-all duration-100 scroll-mt-24">
-        <div class="max-w-7xl mx-auto w-full">
-            <!-- <div class="max-w-2xl mb-8">
-                <p class="font-inter text-sm font-semibold uppercase tracking-[0.18em] text-blue-700">Services</p>
-                <h2 class="mt-2 font-outfit text-3xl sm:text-4xl font-bold text-gray-900">Smarter medicine management
-                </h2>
-                <p class="mt-3 font-inter leading-relaxed text-gray-700">
-                    From receiving supplies to distribution, the system supports every step of Botika ng Bayan
-                    operations.
-                </p>
-            </div> -->
-            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div v-for="(feature, index) in features" :key="index"
-                    class="group grid gap-2.5 bg-white rounded-3xl p-6 border border-black/5  hover:-translate-y-1 transition-all duration-300">
-                    <div
-                        class="bg-blue-700/10 h-11 w-11 rounded-xl flex items-center justify-center text-blue-700 mb-3 group-hover:scale-110 transition-transform duration-300">
-                        <component :is="feature.icon" class="w-5 h-5" />
-                    </div>
-                    <h3 class="font-semibold text-gray-900">{{ feature.title }}</h3>
-                    <p class="text-gray-700 font-poppins text-md leading-relaxed">
-                        {{ feature.description }}
-                    </p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- <section class="bg-blue-700 h-100 w-full">
-
-    </section>
- -->
-
-    <!-- FOR WHOM + FAQ -->
-    <section ref="built" id="community"
-        class="w-full flex flex-col items-center justify-center 2xl:py-20 py-14 px-6 lg:px-16 overflow-hidden bg-gray-50 scroll-mt-24">
-        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div class="lg:col-span-6 grid 2xl:grid-cols-2 sm:grid-cols-1 2xl:gap-4 gap-4 relative py-6 order-1">
-                <div v-for="value in forWhom" :key="value.title"
-                    class="bg-white grid gap-4 p-6 rounded-3xl border border-black/5 transform transition-transform hover:rotate-0 duration-300">
-                    <div class="h-11 w-11 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700"
-                        v-html="value.icon"></div>
-                    <h3 class="font-bold text-gray-900 text-lg tracking-wide">{{ value.title }}</h3>
-                    <p class="text-md text-gray-700 font-poppins leading-relaxed">{{ value.description }}</p>
-                </div>
-            </div>
-            <div class="lg:col-span-6 flex flex-col gap-2 2xl:order-2">
-                <h2 class="text-4xl 2xl:text-5xl font-FiraSans font-extrabold text-gray-900 leading-tight">
-                    Serving the <span class="text-blue-700">health of our community</span>
-                </h2>
-                <p class="2xl:text-lg text-md font-poppins text-gray-700 leading-relaxed">
-                    Botechka is a comprehensive system for inventory management, dispensing records, and
-                    analytics. It helps Botika ng Bayan in Binangonan, Rizal maintain a dependable medicine supply
-                    for the community.
-                </p>
-                <div
-                    v-for="faq in faqs"
-                    :key="faq.question"
-                    class="bg-white p-4 rounded-3xl border border-black/5 cursor-pointer transition-all"
-                    @click="faq.open = !faq.open"
-                >
-                    <div class="flex items-center justify-between">
-                        <span class="text-md font-regular font-poppins text-gray-700">{{ faq.question }}</span>
+                    <p class="mt-5 max-w-xl text-base leading-7 text-blue-50 sm:text-lg sm:leading-8">
+                        BOTECHKA helps Botika ng Bayan organize medicine inventory,
                         <span
-                            class="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm shrink-0 transition-transform"
-                            :class="{ 'rotate-45': faq.open }"
-                        >+</span>
-                    </div>
-                    <p v-if="faq.open" class="mt-3 text-sm text-gray-600 font-poppins leading-relaxed">
-                        {{ faq.answer }}
+                            class="box-decoration-clone rounded-sm bg-emerald-500 px-2 font-semibold text-slate-50">monitor
+                            expiry dates</span>,
+                        and keep <span
+                            class="box-decoration-clone rounded-sm bg-emerald-500 px-2 font-semibold text-slate-50">dispensing
+                            records clear</span>—supporting dependable service for the Binangonan community.
                     </p>
+                    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+                        <RouterLink to="/login"
+                            class="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-6 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                            Sign in to BOTECHKA
+                            <ArrowRight :size="17" />
+                        </RouterLink>
+                        <RouterLink to="/#services"
+                            class="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/50 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                            Explore the system
+                        </RouterLink>
+                    </div>
+                    <div
+                        class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/25 pt-5 text-sm text-blue-50">
+                        <span class="inline-flex items-center gap-2">
+                            <ShieldCheck :size="17" class="text-white" />
+                            Built for community medicine services
+                        </span>
+                        <span v-if="total > 0" class="inline-flex items-center gap-2">
+                            <CircleUser :size="17" class="text-white" />
+                            {{ beneficiaryCountLabel }} beneficiary records
+                        </span>
+                    </div>
+                </div>
+                <div class="hidden lg:block"></div>
+            </div>
+        </section>
+
+        <section class="border-y border-slate-100 bg-white">
+            <div
+                class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 py-6 sm:px-8 md:flex-row lg:px-0">
+                <div class="flex items-center gap-4">
+                    <img :src="municipalSeal" alt="Municipality of Binangonan seal"
+                        class="h-12 w-12 shrink-0 object-contain" />
+                    <div>
+                        <p class="text-sm font-semibold text-slate-800">Serving the Binangonan community</p>
+                        <p class="mt-1 text-xs text-slate-500 sm:text-sm">A medicine management platform for Botika ng
+                            Bayan in Barangay Calumpang.</p>
+                    </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section id="guidelines" class="scroll-mt-24 bg-white px-6 py-16 md:px-10 lg:py-20">
-        <div class="mx-auto max-w-7xl">
-            <div class="grid gap-6 lg:grid-cols-5">
-
-                <!-- Photo card -->
-                <div class="relative min-h-[460px] overflow-hidden rounded-3xl lg:col-span-2">
-                    <img src="/src/assets/Botikangbayan-BlXzJ0En.jpg" alt="Botika ng Bayan staff assisting a patient"
-                        class="absolute inset-0 h-full w-full object-cover" />
-                    <!-- gradient overlay: transparent sa taas, solid blue sa baba -->
-                    <div class="absolute inset-0 bg-gradient-to-t from-blue-800 via-blue-800/90 via-45% to-transparent">
+        <section id="about" class="scroll-mt-24 px-5 py-16 sm:px-8 md:py-20 lg:px-10">
+            <div class="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-2 lg:gap-16">
+                <div class="flex min-h-[300px] items-center overflow-hidden rounded-2xl">
+                    <img :src="homeIllustration" alt="BOTECHKA medicine inventory dashboard shown on a laptop"
+                        class="w-full object-contain" />
+                </div>
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">About BOTECHKA</p>
+                    <h2 class="mt-3 text-3xl font-bold leading-tight tracking-tight text-slate-950 sm:text-4xl">
+                        Better visibility for essential community medicines.
+                    </h2>
+                    <p class="mt-5 text-base leading-7 text-slate-600">
+                        BOTECHKA is a medicine management system designed around the daily work of Botika ng Bayan. It
+                        brings inventory information, expiry monitoring, dispensing history, and operational reports
+                        into one organized workspace.
+                    </p>
+                    <p class="mt-4 text-base leading-7 text-slate-600">
+                        With clearer records, staff can focus on responsible stock handling and serving qualified
+                        residents with care.
+                    </p>
+                    <div class="mt-7 grid gap-3 sm:grid-cols-2">
+                        <div class="rounded-xl border border-slate-200 bg-white p-4">
+                            <div class="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                                <NotebookPen :size="18" class="text-[#2032FF]" />
+                                Organized records
+                            </div>
+                            <p class="mt-2 text-sm leading-6 text-slate-500">Keep medicine and dispensing details easy
+                                to review.</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 bg-white p-4">
+                            <div class="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                                <Activity :size="18" class="text-[#2032FF]" />
+                                Actionable visibility
+                            </div>
+                            <p class="mt-2 text-sm leading-6 text-slate-500">Use stock activity and alerts to support
+                                daily decisions.</p>
+                        </div>
                     </div>
+                </div>
+            </div>
+        </section>
 
-                    <div class="relative flex h-full min-h-[460px] flex-col justify-end p-6 sm:p-8">
-                        <p class="font-inter text-sm font-semibold uppercase tracking-[0.18em] text-blue-200">Guidelines
+        <section id="services" class="scroll-mt-24 bg-[#F7F9FF] px-5 py-16 sm:px-8 md:py-20 lg:px-10">
+            <div class="mx-auto max-w-7xl">
+                <div class="mx-auto max-w-2xl text-center">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Key features</p>
+                    <h2 class="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Tools for safer, more
+                        organized medicine management</h2>
+                    <p class="mt-4 text-base leading-7 text-slate-600">Support the work from stock receiving to
+                        dispensing, reporting, and replenishment planning.</p>
+                </div>
+                <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <article v-for="feature in features" :key="feature.title" :id="feature.id"
+                        class="scroll-mt-24 rounded-xl border border-slate-200 bg-white p-5 transition hover:border-blue-200 hover:shadow-sm sm:p-6">
+                        <div class="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50 text-[#2032FF]">
+                            <component :is="feature.icon" :size="21" />
+                        </div>
+                        <h3 class="mt-4 text-base font-semibold text-slate-900">{{ feature.title }}</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">{{ feature.description }}</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="px-5 py-12 sm:px-8 lg:px-10 bg-[#2032FF]">
+            <div class="mx-auto max-w-7xl">
+                <div
+                    class="relative isolate overflow-hidden rounded-2xl bg-[#2032FF] px-6 py-8 text-white sm:px-9 sm:py-10 lg:px-12">
+                    <span aria-hidden="true"
+                        class="pointer-events-none absolute -right-3 -top-14 font-serif text-[190px] leading-none text-white/10 sm:right-4 sm:-top-20 sm:text-[260px]">“</span>
+                    <div class="relative flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
+                        <div
+                            class="flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-white/30 bg-white p-2 sm:h-24 sm:w-24">
+                            <img :src="municipalSeal" alt="Municipality of Binangonan seal"
+                                class="h-full w-full object-contain" />
+                        </div>
+                        <div class="relative max-w-3xl min-w-0">
+                            <p class="text-xs font-semibold uppercase tracking-[0.16em] text-blue-100">Our approach</p>
+                            <h2 class="mt-1 text-lg font-bold tracking-tight sm:text-2xl lg:text-3xl">
+                                Care, backed by clear records.
+                            </h2>
+                            <blockquote
+                                class="mt-2 max-w-2xl text-sm leading-5 text-blue-50 sm:mt-3 sm:text-base sm:leading-7">
+                                BOTECHKA helps staff keep medicine details
+                                <span
+                                    class="box-decoration-clone rounded-sm bg-emerald-500 px-2 font-semibold text-slate-50">organized
+                                    from receiving through dispensing</span>,
+                                ready for review.
+                            </blockquote>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="px-5 py-16 sm:px-8 md:py-20 lg:px-10">
+            <div class="mx-auto max-w-7xl">
+                <div class="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-start lg:gap-16">
+                    <div class="lg:sticky lg:top-28">
+                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Medicine management
+                            overview</p>
+                        <h2 class="mt-3 text-3xl font-bold leading-tight tracking-tight text-slate-950 sm:text-4xl">From
+                            delivery to dispensing, every record matters.</h2>
+                        <p class="mt-4 text-base leading-7 text-slate-600">
+                            A consistent view of stock helps staff keep medicines accounted for, spot items that need
+                            attention, and plan next steps with confidence.
                         </p>
-                        <h2 class="mt-2 font-outfit text-3xl font-bold leading-tight text-white sm:text-4xl">
-                            Medicine dispensing guidelines
-                        </h2>
-                        <p class="mt-3 font-inter leading-relaxed text-blue-50">
-                            Prepare the required information and speak with staff to help make your visit smooth and
-                            efficient.
-                        </p>
-                        <a href="#contact"
-                            class="mt-6 inline-flex w-full items-center justify-center rounded-full bg-white px-6 py-3 font-inter text-sm font-semibold text-blue-800 transition hover:bg-blue-50">
-                            Find a Botika ng Bayan
+                        <RouterLink to="/login"
+                            class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#2032FF] hover:text-[#1728db]">
+                            Sign in to manage inventory
+                            <ArrowRight :size="16" />
+                        </RouterLink>
+                    </div>
+                    <div class="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-5 sm:px-7">
+                        <article v-for="(step, index) in managementSteps" :key="step.title"
+                            class="flex gap-4 py-5 sm:gap-5 sm:py-6">
+                            <span
+                                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-sm font-bold text-[#2032FF]">
+                                0{{ index + 1 }}
+                            </span>
+                            <div>
+                                <h3 class="text-base font-semibold text-slate-900">{{ step.title }}</h3>
+                                <p class="mt-1.5 text-sm leading-6 text-slate-600">{{ step.description }}</p>
+                            </div>
+                        </article>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="guidelines" class="scroll-mt-24 bg-[#F7F9FF] px-5 py-16 sm:px-8 md:py-20 lg:px-10">
+            <div class="mx-auto max-w-7xl">
+                <div class="max-w-2xl">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Before your visit</p>
+                    <h2 class="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">A few steps for a
+                        smoother medicine visit</h2>
+                    <p class="mt-4 text-base leading-7 text-slate-600">Botika ng Bayan staff can guide you through
+                        eligibility, availability, and dispensing.</p>
+                </div>
+                <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <article v-for="guideline in visitGuidelines" :key="guideline.title"
+                        class="rounded-xl border border-slate-200 bg-white p-5">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-[#2032FF]">
+                            <component :is="guideline.icon" :size="20" />
+                        </span>
+                        <h3 class="mt-4 text-sm font-semibold text-slate-900">{{ guideline.title }}</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">{{ guideline.description }}</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section id="community" class="scroll-mt-24 bg-[#F7F9FF] px-5 py-16 sm:px-8 md:py-20 lg:px-10">
+            <div class="mx-auto grid max-w-7xl gap-10 lg:grid-cols-2 lg:items-start lg:gap-16">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Why choose BOTECHKA</p>
+                    <h2 class="mt-3 text-3xl font-bold leading-tight tracking-tight text-slate-950 sm:text-4xl">Designed
+                        around public service and community health.</h2>
+                    <p class="mt-4 text-base leading-7 text-slate-600">
+                        BOTECHKA supports a dependable medicine program with practical tools for staff and transparent,
+                        well-maintained operational records.
+                    </p>
+                    <ul class="mt-7 space-y-4">
+                        <li v-for="value in [
+                            'One workspace for medicine stock and dispensing records',
+                            'Expiry and low-stock visibility to support timely action',
+                            'Clearer information for accountable distribution',
+                            'Built for the needs of Botika ng Bayan in Binangonan'
+                        ]" :key="value" class="flex items-start gap-3 text-sm leading-6 text-slate-700">
+                            <ShieldCheck :size="18" class="mt-0.5 shrink-0 text-[#2032FF]" />
+                            {{ value }}
+                        </li>
+                    </ul>
+                    <div class="mt-9 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                        <article v-for="audience in audiences" :key="audience.title"
+                            class="rounded-xl border border-slate-200 bg-white p-4">
+                            <component :is="audience.icon" :size="20" class="text-[#2032FF]" />
+                            <h3 class="mt-3 text-sm font-semibold text-slate-900">{{ audience.title }}</h3>
+                            <p class="mt-2 text-xs leading-5 text-slate-600">{{ audience.description }}</p>
+                        </article>
+                    </div>
+                </div>
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Helpful information</p>
+                    <h2 class="mt-2 text-2xl font-bold tracking-tight text-slate-950">Frequently asked questions</h2>
+                    <div class="mt-5 divide-y divide-slate-200">
+                        <article v-for="faq in faqs" :key="faq.question" class="py-4">
+                            <button type="button" class="flex w-full items-center justify-between gap-4 text-left"
+                                :aria-expanded="faq.open" @click="faq.open = !faq.open">
+                                <span class="text-sm font-semibold text-slate-800">{{ faq.question }}</span>
+                                <span
+                                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#2032FF] transition"
+                                    :class="{ 'rotate-45': faq.open }">+</span>
+                            </button>
+                            <p v-if="faq.open" class="mt-3 pr-10 text-sm leading-6 text-slate-600">{{ faq.answer }}</p>
+                        </article>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="how-it-works" class="scroll-mt-24 bg-[#F7F9FF] py-16 md:py-20">
+            <div class="mx-auto max-w-7xl">
+                <div class="mx-auto max-w-2xl text-center">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">How it works</p>
+                    <h2 class="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+                        Clear steps. Better medicine service.
+                    </h2>
+                    <p class="mt-4 text-base leading-7 text-slate-600">
+                        Simple, organized workflows for residents and the Botika ng Bayan team.
+                    </p>
+                </div>
+                <div class="mx-auto mt-10 grid max-w-7xl gap-5 lg:grid-cols-2">
+                    <article class="relative isolate overflow-hidden rounded-2xl bg-[#2032FF] p-5 text-white sm:p-7">
+                        <span aria-hidden="true" class="pointer-events-none absolute -right-2 -top-5 text-[110px] font-bold leading-none text-white/10 sm:text-[140px]">01</span>
+                        <div class="relative">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/10">
+                                        <CircleUser :size="21" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-blue-100">Para sa benepisyaryo</p>
+                                        <h3 class="mt-1 text-lg font-bold text-white">Getting your medicine</h3>
+                                    </div>
+                                </div>
+                                <span class="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white">
+                                    {{ beneficiarySteps.length }} steps
+                                </span>
+                            </div>
+                            <ol class="mt-7 divide-y divide-white/20">
+                                <li v-for="step in beneficiarySteps" :key="step.num" class="flex gap-3 py-4 first:pt-0 last:pb-0">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/35 bg-white/10 text-xs font-bold text-white">
+                                        {{ step.num }}
+                                    </span>
+                                    <div class="min-w-0 pt-0.5">
+                                        <h4 class="text-sm font-semibold text-white">{{ step.title }}</h4>
+                                        <p class="mt-1 text-sm leading-6 text-blue-100">{{ step.desc }}</p>
+                                    </div>
+                                </li>
+                            </ol>
+                        </div>
+                    </article>
+
+                    <article class="relative isolate overflow-hidden rounded-2xl border border-blue-100 bg-[#EEF3FF] p-5 text-slate-900 sm:p-7">
+                        <span aria-hidden="true" class="pointer-events-none absolute -right-2 -top-5 text-[110px] font-bold leading-none text-[#2032FF]/10 sm:text-[140px]">02</span>
+                        <div class="relative">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-emerald-400 bg-white text-[#2032FF]">
+                                        <Stethoscope :size="21" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-[#2032FF]">Para sa staff</p>
+                                        <h3 class="mt-1 text-lg font-bold text-slate-900">Managing medicine supply</h3>
+                                    </div>
+                                </div>
+                                <span class="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#2032FF]">
+                                    {{ staffSteps.length }} steps
+                                </span>
+                            </div>
+                            <ol class="mt-7 divide-y divide-blue-100">
+                                <li v-for="step in staffSteps" :key="step.num" class="flex gap-3 py-4 first:pt-0 last:pb-0">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-white text-xs font-bold text-[#2032FF]">
+                                        {{ step.num }}
+                                    </span>
+                                    <div class="min-w-0 pt-0.5">
+                                        <h4 class="text-sm font-semibold text-slate-900">{{ step.title }}</h4>
+                                        <p class="mt-1 text-sm leading-6 text-slate-600">{{ step.desc }}</p>
+                                    </div>
+                                </li>
+                            </ol>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section id="contact" class="scroll-mt-24 bg-white px-5 py-14 sm:px-8 md:py-20 lg:px-10">
+            <div class="mx-auto grid max-w-7xl items-center gap-8 lg:grid-cols-[1fr_0.9fr] lg:gap-14">
+                <div class="max-w-2xl">
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Botika ng Bayan · Binangonan, Rizal</p>
+                    <h2 class="mt-3 text-2xl font-bold leading-tight tracking-tight text-slate-950 sm:text-3xl">
+                        Questions about medicine services or using BOTECHKA?
+                    </h2>
+                    <p class="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
+                        Contact the Botika ng Bayan team for information about eligibility, medicine availability,
+                        or program guidelines.
+                    </p>
+                    <a href="mailto:support@botechka.local"
+                        class="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#2032FF] px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2032FF]">
+                        <Mail :size="17" />
+                        Contact the team
+                        <ArrowRight :size="16" />
+                    </a>
+                </div>
+
+                <aside class="relative isolate min-h-[280px] overflow-hidden rounded-2xl bg-[#2032FF] sm:min-h-[320px]">
+                    <img :src="pharmacyPhoto" alt="" aria-hidden="true"
+                        class="absolute inset-0 h-full w-full object-cover object-center" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-[#101d68]/95 via-[#2032FF]/45 to-[#2032FF]/10"></div>
+                    <div class="relative flex min-h-[280px] flex-col items-start justify-end p-5 text-white sm:min-h-[320px] sm:p-7">
+                        <span class="mb-4 flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-white/15">
+                            <MapPin :size="20" />
+                        </span>
+                        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-blue-100">Our location</p>
+                        <h3 class="mt-1 text-xl font-bold sm:text-2xl">Botika ng Bayan</h3>
+                        <p class="mt-2 text-sm leading-6 text-blue-50">Barangay Calumpang,<br />Binangonan, Rizal</p>
+                        <a href="https://www.google.com/maps/search/?api=1&amp;query=Barangay+Calumpang%2C+Binangonan%2C+Rizal"
+                            target="_blank" rel="noopener noreferrer"
+                            class="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-white underline decoration-white/50 underline-offset-4 transition hover:decoration-white">
+                            View on map
+                            <ArrowRight :size="15" />
                         </a>
                     </div>
-                </div>
-
-                <!-- Guidelines grid -->
-                <div class="grid 2xl:gap-4 gap-4 sm:grid-cols-2 lg:col-span-3">
-                    <article class="rounded-2xl border border-black/5 bg-white p-6">
-                        <div
-                            class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700/10 text-blue-700">
-                            <NotebookPen class="h-5 w-5" />
-                        </div>
-                        <h3 class="font-outfit text-lg font-semibold text-gray-900">Bring your prescription</h3>
-                        <p class="mt-2 font-poppins text-md leading-relaxed text-gray-700">
-                            Bring your prescription or health record for review by Botika ng Bayan staff.
-                        </p>
-                    </article>
-
-                    <article class="rounded-2xl border border-black/5 bg-white p-6">
-                        <div
-                            class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700/10 text-blue-700">
-                            <CircleUser class="h-5 w-5" />
-                        </div>
-                        <h3 class="font-outfit text-lg font-semibold text-gray-900">Confirm eligibility</h3>
-                        <p class="mt-2 font-poppins text-md leading-relaxed text-gray-700">
-                            Ask staff whether you qualify as a beneficiary and if any additional documents are needed.
-                        </p>
-                    </article>
-
-                    <article class="rounded-2xl border border-black/5 bg-white p-6">
-                        <div
-                            class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700/10 text-blue-700">
-                            <Pill class="h-5 w-5" />
-                        </div>
-                        <h3 class="font-outfit text-lg font-semibold text-gray-900">Check medicine availability</h3>
-                        <p class="mt-2 font-poppins text-md leading-relaxed text-gray-700">
-                            Staff will confirm the medicine and available stock before dispensing it.
-                        </p>
-                    </article>
-
-                    <article class="rounded-2xl border border-black/5 bg-white p-6">
-                        <div
-                            class="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-700/10 text-blue-700">
-                            <ShieldCheck class="h-5 w-5" />
-                        </div>
-                        <h3 class="font-outfit text-lg font-semibold text-gray-900">Record medicine dispensing</h3>
-                        <p class="mt-2 font-poppins text-md leading-relaxed text-gray-700">
-                            Staff will record distributed medicine to keep inventory records accurate.
-                        </p>
-                    </article>
-                </div>
-
-            </div>
-        </div>
-    </section>
-
-    <!-- How it works -->
-    <section id="how-it-works" class="w-full flex items-center justify-center px-6 md:px-10 py-16 bg-gray-50">
-        <div class="max-w-7xl mx-auto w-full grid 2xl:grid-cols-2 md:grid-cols-2 grid-cols-1 gap-4">
-            <!-- Left: For Beneficiaries -->
-            <div class="bg-white rounded-3xl p-8 flex flex-col border border-black/5">
-                <span
-                    class="inline-block text-xs font-semibold text-blue-700 bg-blue-100 rounded-full px-4 py-1.5 mb-5 w-fit">
-                    Gabay para sa Benepisyaryo
-                </span>
-
-                <h2 class="text-2xl font-extrabold text-gray-900 mb-3">For Beneficiaries</h2>
-                <p class="text-gray-500 leading-relaxed mb-8">
-                    Alamin kung paano makakakuha ng gamot ang mga benepisyaryo mula consultation hanggang sa pag-monitor
-                    ng
-                    supply.
-                </p>
-
-                <div class="flex flex-col gap-3">
-                    <div class="border border-black/5 rounded-2xl p-5">
-                        <p class="text-blue-600 font-extrabold text-xl mb-1">01</p>
-                        <p class="font-semibold text-gray-900 mb-1">Consult</p>
-                        <p class="text-gray-500 text-sm leading-relaxed">
-                            Present your prescription or health record at the Botika ng Bayan staff.
-                        </p>
-                    </div>
-
-                    <div class="border border-black/5 rounded-2xl p-5">
-                        <p class="text-blue-600 font-extrabold text-xl mb-1">02</p>
-                        <p class="font-semibold text-gray-900 mb-1">Recieve</p>
-                        <p class="text-gray-500 text-sm leading-relaxed">
-                            Receive available medicines, dispensed using FEFO (nearest expiry first) and properly recorded.
-                        </p>
-                    </div>
-
-                    <div class="border border-black/5 rounded-2xl p-5">
-                        <p class="text-blue-600 font-extrabold text-xl mb-1">03</p>
-                        <p class="font-semibold text-gray-900 mb-1">Record</p>
-                        <p class="text-gray-500 text-sm leading-relaxed">
-                            Your medicine dispensing and beneficiary records are documented and updated.
-                        </p>
-                    </div>
-
-                    <div class="border border-black/5 rounded-2xl p-5">
-                        <p class="text-blue-600 font-extrabold text-xl mb-1">04</p>
-                        <p class="font-semibold text-gray-900 mb-1">Monitor</p>
-                        <p class="text-gray-500 text-sm leading-relaxed">
-                            Medicine stocks, dispensing records, and availability are monitored through the system.
-                        </p>
-                    </div>
-
-                    <div class="border border-black/5 rounded-2xl p-5">
-                        <p class="text-blue-600 font-extrabold text-xl mb-1">05</p>
-                        <p class="font-semibold text-gray-900 mb-1">Replenish</p>
-                        <p class="text-gray-500 text-sm leading-relaxed">
-                            Low-stock medicines are identified to help staff prepare restocking requests and maintain medicine availability.
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right: Paano Gamitin ang Sistema -->
-            <div class="bg-white rounded-3xl p-8 flex flex-col border border-black/5">
-                <span
-                    class="inline-block text-xs font-semibold text-blue-700 bg-blue-100 rounded-full px-4 py-1.5 mb-5 w-fit">
-                    Gabay sa Paggamit
-                </span>
-
-                <h2 class="text-2xl font-extrabold text-gray-900 mb-3">Paano Gamitin ang Sistema</h2>
-                <p class="text-gray-500 leading-relaxed mb-8">
-                    Sundin ang mga sumusunod na hakbang para sa mabilis at maayos na pamamahala ng imbentaryo at
-                    analytics.
-                </p>
-
-                <div class=" flex flex-col gap-3">
-                    <div class="border border-black/5 rounded-2xl p-5 flex gap-4">
-                        <div
-                            class="h-11 w-11 shrink-0 rounded-xl bg-blue-700 text-white font-bold flex items-center justify-center">
-                            01
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900 mb-1">Mag-log in sa Sistema</p>
-                            <p class="text-gray-500 text-sm leading-relaxed">
-                                Ilagay ang iyong Admin credentials upang makapasok sa pangunahing dashboard.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="border border-black/5 rounded-2xl p-5 flex gap-4">
-                        <div
-                            class="h-11 w-11 shrink-0 rounded-xl bg-blue-700 text-white font-bold flex items-center justify-center">
-                            02
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900 mb-1">I-check ang Inventory</p>
-                            <p class="text-gray-500 text-sm leading-relaxed">
-                                Tingnan ang listahan ng mga gamot, kasama ang batch numbers, quantity, at expiration
-                                dates.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="border border-black/5 rounded-2xl p-5 flex gap-4">
-                        <div
-                            class="h-11 w-11 shrink-0 rounded-xl bg-blue-700 text-white font-bold flex items-center justify-center">
-                            03
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900 mb-1">Magdagdag ng Bagong Stock</p>
-                            <p class="text-gray-500 text-sm leading-relaxed">
-                                Pindutin ang "Add New Item" button para i-encode ang mga bagong dating na gamot.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="border border-black/5 rounded-2xl p-5 flex gap-4">
-                        <div
-                            class="h-11 w-11 shrink-0 rounded-xl bg-blue-700 text-white font-bold flex items-center justify-center">
-                            04
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900 mb-1">Suriin ang Alerts at Analytics</p>
-                            <p class="text-gray-500 text-sm leading-relaxed">
-                                Abangan ang mga gamot na malapit nang maubos o abot sa low-stock threshold.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="border border-black/5 rounded-2xl p-5 flex gap-4">
-                        <div
-                            class="h-11 w-11 shrink-0 rounded-xl bg-blue-700 text-white font-bold flex items-center justify-center">
-                            05
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900 mb-1">Mag-submit ng Requisition</p>
-                            <p class="text-gray-500 text-sm leading-relaxed">
-                                Gumawa at magpasa ng restock request para sa mga kinakailangang suplay patungo sa Botika ng Bayan.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="relative 2xl:h-fit h-full overflow-hidden">
-        <section class="h-fit">
-            <img src="/src/assets/Botikangbayan-BlXzJ0En.jpg" alt="Botika ng Bayan staff assisting a patient"
-                class="2xl:h-80 h-130 w-full object-cover" />
-        </section>
-        <section id="contact"
-            class="absolute top-0 w-full 2xl:h-80 h-full scroll-mt-24 bg-blue-900/90 px-6 py-16 text-white md:px-10 lg:py-20">
-            <div class=" mx-auto grid max-w-7xl gap-10 lg:grid-cols-2 lg:items-center">
-                <div>
-                    <p class="font-inter text-sm font-semibold uppercase tracking-[0.18em] text-white">Contact</p>
-                    <h2 class="mt-2 font-FiraSans text-3xl font-bold sm:text-4xl">Questions about Botika ng Bayan?</h2>
-                    <p class="mt-4 max-w-xl font-inter leading-relaxed text-white">
-                        Contact the Botika ng Bayan for questions about services, eligibility, or using BoTechka.
-                    </p>
-                </div>
-                <div class="rounded-2xl border border-white/10 bg-blue-50/10 backdrop-blur-2xl p-6 sm:p-6">
-                    <div class="flex items-start gap-4">
-                        <div
-                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
-                            <Mail class="h-5 w-5" />
-                        </div>
-                        <div>
-                            <h3 class="font-outfit text-lg font-semibold">Botika ng Bayan · Binangonan, Rizal</h3>
-                            <p class="mt-1 font-inter text-sm leading-relaxed text-gray-50">Barangay Calumpang,
-                                Binangonan,
-                                Rizal</p>
-                            <a href="mailto:support@botechka.local"
-                                class="mt-4 inline-flex rounded-lg bg-white px-4 py-2.5 font-inter text-sm font-semibold text-black transition hover:bg-blue-800 hover:text-white">
-                                Email us
-                            </a>
-                        </div>
-                    </div>
-                </div>
+                </aside>
             </div>
         </section>
-    </section>
-
+    </main>
 </template>
 
-
 <style scoped>
-.box-bg {
-    background-image:
-        linear-gradient(to right, #00000008 1px, transparent 0.5px),
-        linear-gradient(to bottom, #00000008 1px, transparent 0.5px);
-
-    background-size: 70px 70px;
-    animation: gridMove 12s linear infinite;
+.home-page {
+    --page-ink: #1d2c44;
+    --page-body: #56677c;
+    --page-muted: #66778d;
+    --page-accent: #3349c3;
+    --page-accent-hover: #293ba5;
+    --page-inverse: #f8faff;
+    --page-inverse-soft: #e2eaff;
+    --page-highlight: #f5fff7;
+    color: var(--page-body);
 }
 
-@keyframes gridMove {
-    from {
-        background-position: 0 0;
-    }
-
-    to {
-        background-position: 40px 40px;
-    }
+.home-page .text-slate-950,
+.home-page .text-slate-900,
+.home-page .text-slate-800 {
+    color: var(--page-ink);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .box-bg {
-        animation: none;
-    }
+.home-page .text-slate-700,
+.home-page .text-slate-600 {
+    color: var(--page-body);
 }
 
-@keyframes float {
-
-    0%,
-    100% {
-        transform: rotateX(55deg) rotateZ(-20deg) translateY(0);
-    }
-
-    50% {
-        transform: rotateX(55deg) rotateZ(-20deg) translateY(-10px);
-    }
+.home-page .text-slate-500 {
+    color: var(--page-muted);
 }
 
-.hero-image {
-    animation: float 6s ease-in-out infinite;
+.home-page .text-white {
+    color: var(--page-inverse);
 }
 
-@keyframes float-mobile {
-
-    0%,
-    100% {
-        transform: translateY(0);
-    }
-
-    50% {
-        transform: translateY(-10px);
-    }
+.home-page .text-slate-50 {
+    color: var(--page-highlight);
 }
 
-@media (max-width: 767px) {
-    .hero-image {
-        animation: float-mobile 6s ease-in-out infinite;
-    }
+.home-page .text-blue-50,
+.home-page .text-blue-100 {
+    color: var(--page-inverse-soft);
 }
 
-@keyframes avatar-float {
-
-    0%,
-    100% {
-        transform: translateY(0);
-    }
-
-    50% {
-        transform: translateY(-8px);
-    }
+.home-page [class~="text-[#2032FF]"] {
+    color: var(--page-accent);
 }
 
-.avatar-float {
-    animation: avatar-float 2.4s ease-in-out infinite;
+.home-page [class~="text-[#1728db]"],
+.home-page .text-blue-800 {
+    color: var(--page-accent-hover);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .avatar-float {
-        animation: none;
-    }
-}
 </style>
