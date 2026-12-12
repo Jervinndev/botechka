@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
     <ViewSkeliton v-if="isLoading" variant="cards" />
     <main v-else ref="dashboardRoot">
     <div>
-        <div data-dashboard-header class="flex items-center justify-between gap-3">
+        <div data-dashboard-header class="relative z-50 flex items-center justify-between gap-3">
             <div>
                 <h1 class="font-inter font-bold text-[#404040] text-lg">My Dashboard</h1>
                 <p class="text-sm text-[#808080]">Hello po! Jervin Kamusta!</p>
