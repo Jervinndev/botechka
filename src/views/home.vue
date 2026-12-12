@@ -253,7 +253,7 @@ const faqs = ref([
             </div>
         </section>
 
-        <section class="border-y border-slate-100 bg-white">
+        <section class="border-y border-slate-100 bg-white px-4">
             <div
                 class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 py-6 sm:px-8 md:flex-row lg:px-0">
                 <div class="flex items-center gap-4">
