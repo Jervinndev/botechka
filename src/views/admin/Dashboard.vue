@@ -22,6 +22,7 @@ import { getDistributionTransactions } from '../../services/Distribution'
 import { formatDisplayDate, getLocalDateString } from '../../utils/dates.js'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import { useDark } from '../../composable/useDark.js'
+import { supabase } from '../../supabase/supabase.js'
 
 ChartJS.register(Title, Tooltip, Legend, BarElement, LineElement, PointElement, CategoryScale, LinearScale, ArcElement)
 
@@ -35,6 +36,10 @@ const distributionTransactions = ref([])
 const totalDistributionCount = ref(0)
 const distributionPeriod = ref('daily')
 const distributionError = ref('')
+const purposeEntries = ref([])
+const purposePage = ref(0)
+const purposePageSize = 5
+const purposePageCount = computed(() => Math.ceil(purposeEntries.value.length / purposePageSize))
 
 const barChartData = ref({
     labels: [],
@@ -136,21 +141,10 @@ function updateDistributionCharts() {
         purposeCounts.set(purpose, (purposeCounts.get(purpose) || 0) + quantity)
     }
 
-    const topPurposes = [...purposeCounts.entries()]
+    purposeEntries.value = [...purposeCounts.entries()]
         .sort((first, second) => second[1] - first[1] || first[0].localeCompare(second[0]))
-        .slice(0, 5)
-
-    barChartData.value = {
-        labels: topPurposes.map(([purpose]) => purpose),
-        datasets: [{
-            label: 'Medicine units dispensed',
-            backgroundColor: '#2563eb',
-            borderColor: '#2563eb',
-            borderWidth: 1,
-            borderRadius: 6,
-            data: topPurposes.map(([, count]) => count)
-        }]
-    }
+    purposePage.value = Math.min(purposePage.value, Math.max(purposePageCount.value - 1, 0))
+    updatePurposeChart()
 
     const now = new Date()
     const periods = []
@@ -217,11 +211,47 @@ function updateDistributionCharts() {
     }
 }
 
+function updatePurposeChart() {
+    const start = purposePage.value * purposePageSize
+    const pageEntries = purposeEntries.value.slice(start, start + purposePageSize)
+    barChartData.value = {
+        labels: pageEntries.map(([purpose]) => purpose),
+        datasets: [{
+            label: 'Medicine units dispensed',
+            backgroundColor: '#2563eb',
+            borderColor: '#2563eb',
+            borderWidth: 1,
+            borderRadius: 6,
+            data: pageEntries.map(([, count]) => count)
+        }]
+    }
+}
+
+function changePurposePage(direction) {
+    purposePage.value = Math.max(0, Math.min(purposePage.value + direction, purposePageCount.value - 1))
+    updatePurposeChart()
+}
+
 const stockAlerts = ref([])
 const expiringItems = ref([])
 const totalMedicineStock = ref(0)
 const medicineShortageCount = ref(0)
 const expiringMedicineCount = ref(0)
+let medicinesChannel
+
+function quantityOf(medicine) {
+    return Number(medicine.quantity) || 0
+}
+
+function isOutOfStock(medicine) {
+    return quantityOf(medicine) <= 0
+}
+
+function isLowStock(medicine) {
+    const quantity = quantityOf(medicine)
+    const restockLevel = Number(medicine.restock_level ?? 10)
+    return quantity > 0 && quantity <= restockLevel
+}
 
 async function fetchAlertsAndExpirations() {
     try {
@@ -233,19 +263,21 @@ async function fetchAlertsAndExpirations() {
             0
         )
 
-        const lowStockMedicines = data
-            .filter(medicine => Number(medicine.quantity) <= 50)
-            .sort((first, second) => Number(first.quantity) - Number(second.quantity))
+        const lowStockCount = data.filter(isLowStock).length
+        const outOfStockCount = data.filter(isOutOfStock).length
+        const shortageMedicines = data
+            .filter(medicine => isLowStock(medicine) || isOutOfStock(medicine))
+            .sort((first, second) => quantityOf(first) - quantityOf(second))
 
-        medicineShortageCount.value = lowStockMedicines.length
-        stockAlerts.value = lowStockMedicines.slice(0, 5).map(medicine => ({
+        medicineShortageCount.value = lowStockCount + outOfStockCount
+        stockAlerts.value = shortageMedicines.slice(0, 5).map(medicine => ({
             id: medicine.id,
             name: medicine.medicine_name,
-            stock: `${Number(medicine.quantity) || 0} ${medicine.unit || 'units'}`,
+            stock: `${quantityOf(medicine)} ${medicine.unit || 'units'}`,
             daysLeft: 'N/A',
-            status: Number(medicine.quantity) <= 0 ? 'Out of Stock' : 'Low Stock',
+            status: isOutOfStock(medicine) ? 'Out of Stock' : 'Low Stock',
             action: 'Restock',
-            actionColor: Number(medicine.quantity) <= 0 ? 'text-red-500' : 'text-amber-500'
+            actionColor: isOutOfStock(medicine) ? 'text-red-500' : 'text-amber-500'
         }))
 
         const today = getLocalDateString()
@@ -290,6 +322,12 @@ async function fetchAlertsAndExpirations() {
 
 onMounted(async () => {
     loading.value = true
+    medicinesChannel = supabase
+        .channel('dashboard-medicines')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'medicines' }, () => {
+            fetchAlertsAndExpirations()
+        })
+        .subscribe()
     await Promise.all([
         fetchAlertsAndExpirations(),
         fetchDashboardData()
@@ -323,6 +361,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
     gsapContext?.revert()
+    if (medicinesChannel) supabase.removeChannel(medicinesChannel)
 })
 </script>
 
@@ -348,7 +387,8 @@ onBeforeUnmount(() => {
                 </h1>
                 <div class="flex items-center justify-between gap-2 mt-6">
                     <p class="text-sm">View detailed report</p>
-                    <router-link to="/inventory" class="p-2 bg-white text-blue-700 rounded-full">
+                    <router-link :to="{ name: 'inventory', query: { filter: 'low' } }"
+                        class="p-2 bg-white text-blue-700 rounded-full">
                         <ChevronsRight />
                     </router-link>
                 </div>
@@ -393,7 +433,8 @@ onBeforeUnmount(() => {
                 <h1 class="text-2xl font-black text-gray-700 mt-2">{{ medicineShortageCount }}</h1>
                 <div class="flex items-center justify-between gap-2 mt-6">
                     <p class="text-sm">View detailed report</p>
-                    <router-link to="/Inventory" class="p-2 bg-blue-700 text-white rounded-full">
+                    <router-link :to="{ name: 'inventory', query: { filter: 'out' } }"
+                        class="p-2 bg-blue-700 text-white rounded-full">
                         <ChevronsRight />
                     </router-link>
                 </div>
@@ -407,10 +448,23 @@ onBeforeUnmount(() => {
 
                 <!-- Most Purpose of Dispensing (Bar Chart) -->
                 <div class="bg-white p-6 rounded-2xl border border-gray-100 flex flex-col justify-between">
-                    <div>
-                        <h2 class="text-base font-bold font-inter text-gray-800 mb-4 tracking-wider">
+                    <div class="flex items-center justify-between gap-3 mb-4">
+                        <h2 class="text-base font-bold font-inter text-gray-800 tracking-wider">
                             Most purpose of dispensing
                         </h2>
+                        <div v-if="purposeEntries.length > purposePageSize" class="flex items-center gap-2 shrink-0">
+                            
+                            <button type="button" aria-label="Previous purposes"
+                                :disabled="purposePage === 0" @click="changePurposePage(-1)"
+                                class="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40">
+                                Previous
+                            </button>
+                            <button type="button" aria-label="Next purposes"
+                                :disabled="purposePage >= purposePageCount - 1" @click="changePurposePage(1)"
+                                class="rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40">
+                                Next
+                            </button>
+                        </div>
                     </div>
                     <div class="h-64 relative flex items-center justify-center">
                         <p v-if="distributionError" class="text-sm text-red-600">{{ distributionError }}</p>

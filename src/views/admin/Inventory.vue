@@ -243,8 +243,9 @@ const inventoryFilters = [
 ]
 
 watch(() => route.query.filter, filter => {
-    selectedInventoryFilter.value = inventoryFilters.some(option => option.id === filter)
-        ? filter
+    const requestedFilter = Array.isArray(filter) ? filter[0] : filter
+    selectedInventoryFilter.value = inventoryFilters.some(option => option.id === requestedFilter)
+        ? requestedFilter
         : 'all'
 }, { immediate: true })
 
