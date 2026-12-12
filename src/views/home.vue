@@ -469,7 +469,7 @@ const faqs = ref([
             </div>
         </section>
 
-        <section id="how-it-works" class="scroll-mt-24 bg-[#F7F9FF] py-16 md:py-20">
+        <section id="how-it-works" class="scroll-mt-24 bg-[#F7F9FF] py-16 md:py-20 px-4">
             <div class="mx-auto max-w-7xl">
                 <div class="mx-auto max-w-2xl text-center">
                     <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">How it works</p>
@@ -482,25 +482,31 @@ const faqs = ref([
                 </div>
                 <div class="mx-auto mt-10 grid max-w-7xl gap-5 lg:grid-cols-2">
                     <article class="relative isolate overflow-hidden rounded-2xl bg-[#2032FF] p-5 text-white sm:p-7">
-                        <span aria-hidden="true" class="pointer-events-none absolute -right-2 -top-5 text-[110px] font-bold leading-none text-white/10 sm:text-[140px]">01</span>
+                        <span aria-hidden="true"
+                            class="pointer-events-none absolute -right-2 -top-5 text-[110px] font-bold leading-none text-white/10 sm:text-[140px]">01</span>
                         <div class="relative">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="flex min-w-0 items-center gap-3">
-                                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/10">
+                                    <span
+                                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/10">
                                         <CircleUser :size="21" />
                                     </span>
                                     <div class="min-w-0">
-                                        <p class="text-xs font-semibold uppercase tracking-wide text-blue-100">Para sa benepisyaryo</p>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-blue-100">Para sa
+                                            benepisyaryo</p>
                                         <h3 class="mt-1 text-lg font-bold text-white">Getting your medicine</h3>
                                     </div>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white">
+                                <span
+                                    class="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white">
                                     {{ beneficiarySteps.length }} steps
                                 </span>
                             </div>
                             <ol class="mt-7 divide-y divide-white/20">
-                                <li v-for="step in beneficiarySteps" :key="step.num" class="flex gap-3 py-4 first:pt-0 last:pb-0">
-                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/35 bg-white/10 text-xs font-bold text-white">
+                                <li v-for="step in beneficiarySteps" :key="step.num"
+                                    class="flex gap-3 py-4 first:pt-0 last:pb-0">
+                                    <span
+                                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/35 bg-white/10 text-xs font-bold text-white">
                                         {{ step.num }}
                                     </span>
                                     <div class="min-w-0 pt-0.5">
@@ -512,26 +518,33 @@ const faqs = ref([
                         </div>
                     </article>
 
-                    <article class="relative isolate overflow-hidden rounded-2xl border border-blue-100 bg-[#EEF3FF] p-5 text-slate-900 sm:p-7">
-                        <span aria-hidden="true" class="pointer-events-none absolute -right-2 -top-5 text-[110px] font-bold leading-none text-[#2032FF]/10 sm:text-[140px]">02</span>
+                    <article
+                        class="relative isolate overflow-hidden rounded-2xl border border-blue-100 bg-[#EEF3FF] p-5 text-slate-900 sm:p-7">
+                        <span aria-hidden="true"
+                            class="pointer-events-none absolute -right-2 -top-5 text-[110px] font-bold leading-none text-[#2032FF]/10 sm:text-[140px]">02</span>
                         <div class="relative">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="flex min-w-0 items-center gap-3">
-                                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-emerald-400 bg-white text-[#2032FF]">
+                                    <span
+                                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-emerald-400 bg-white text-[#2032FF]">
                                         <Stethoscope :size="21" />
                                     </span>
                                     <div class="min-w-0">
-                                        <p class="text-xs font-semibold uppercase tracking-wide text-[#2032FF]">Para sa staff</p>
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-[#2032FF]">Para sa
+                                            staff</p>
                                         <h3 class="mt-1 text-lg font-bold text-slate-900">Managing medicine supply</h3>
                                     </div>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#2032FF]">
+                                <span
+                                    class="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#2032FF]">
                                     {{ staffSteps.length }} steps
                                 </span>
                             </div>
                             <ol class="mt-7 divide-y divide-blue-100">
-                                <li v-for="step in staffSteps" :key="step.num" class="flex gap-3 py-4 first:pt-0 last:pb-0">
-                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-white text-xs font-bold text-[#2032FF]">
+                                <li v-for="step in staffSteps" :key="step.num"
+                                    class="flex gap-3 py-4 first:pt-0 last:pb-0">
+                                    <span
+                                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-white text-xs font-bold text-[#2032FF]">
                                         {{ step.num }}
                                     </span>
                                     <div class="min-w-0 pt-0.5">
@@ -549,7 +562,8 @@ const faqs = ref([
         <section id="contact" class="scroll-mt-24 bg-white px-5 py-14 sm:px-8 md:py-20 lg:px-10">
             <div class="mx-auto grid max-w-7xl items-center gap-8 lg:grid-cols-[1fr_0.9fr] lg:gap-14">
                 <div class="max-w-2xl">
-                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Botika ng Bayan · Binangonan, Rizal</p>
+                    <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Botika ng Bayan ·
+                        Binangonan, Rizal</p>
                     <h2 class="mt-3 text-2xl font-bold leading-tight tracking-tight text-slate-950 sm:text-3xl">
                         Questions about medicine services or using BOTECHKA?
                     </h2>
@@ -568,9 +582,12 @@ const faqs = ref([
                 <aside class="relative isolate min-h-[280px] overflow-hidden rounded-2xl bg-[#2032FF] sm:min-h-[320px]">
                     <img :src="pharmacyPhoto" alt="" aria-hidden="true"
                         class="absolute inset-0 h-full w-full object-cover object-center" />
-                    <div class="absolute inset-0 bg-gradient-to-t from-[#101d68]/95 via-[#2032FF]/45 to-[#2032FF]/10"></div>
-                    <div class="relative flex min-h-[280px] flex-col items-start justify-end p-5 text-white sm:min-h-[320px] sm:p-7">
-                        <span class="mb-4 flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-white/15">
+                    <div class="absolute inset-0 bg-gradient-to-t from-[#101d68]/95 via-[#2032FF]/45 to-[#2032FF]/10">
+                    </div>
+                    <div
+                        class="relative flex min-h-[280px] flex-col items-start justify-end p-5 text-white sm:min-h-[320px] sm:p-7">
+                        <span
+                            class="mb-4 flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-white/15">
                             <MapPin :size="20" />
                         </span>
                         <p class="text-xs font-semibold uppercase tracking-[0.16em] text-blue-100">Our location</p>
@@ -638,5 +655,4 @@ const faqs = ref([
 .home-page .text-blue-800 {
     color: var(--page-accent-hover);
 }
-
 </style>
