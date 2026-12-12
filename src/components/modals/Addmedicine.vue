@@ -57,6 +57,49 @@ const createDefaultForm = () => ({
 })
 
 const formData = ref(createDefaultForm())
+const originalTrackedValues = ref({ price: 0, quantity: 0 })
+const isUpdateConfirmationOpen = ref(false)
+
+function hasNumericValueChanged(value, originalValue) {
+    const enteredValue = String(value ?? '').trim()
+    return enteredValue === '' || Number(enteredValue) !== originalValue
+}
+
+function formatPrice(value) {
+    const enteredValue = String(value ?? '').trim()
+    if (!enteredValue) return '—'
+    const price = Number(enteredValue)
+    return Number.isFinite(price) ? `₱${price.toFixed(2)}` : enteredValue
+}
+
+const isPriceModified = computed(() =>
+    Boolean(props.medicine) &&
+    hasNumericValueChanged(formData.value.price, originalTrackedValues.value.price)
+)
+const isQuantityModified = computed(() =>
+    Boolean(props.medicine) &&
+    hasNumericValueChanged(formData.value.quantity, originalTrackedValues.value.quantity)
+)
+const hasTrackedChanges = computed(() => isPriceModified.value || isQuantityModified.value)
+const trackedChanges = computed(() => {
+    const changes = []
+    if (isPriceModified.value) {
+        changes.push({
+            field: 'Price per unit',
+            original: formatPrice(originalTrackedValues.value.price),
+            updated: formatPrice(formData.value.price)
+        })
+    }
+    if (isQuantityModified.value) {
+        changes.push({
+            field: 'Quantity',
+            original: String(originalTrackedValues.value.quantity),
+            updated: String(formData.value.quantity ?? '').trim() || '—'
+        })
+    }
+    return changes
+})
+
 const today = getLocalDateString()
 const manufacturingDateMax = computed(() =>
     getEarlierDate(today, addDaysToDate(formData.value.expiration_date, -1))
@@ -87,6 +130,8 @@ async function fetchSuppliers() {
 
 function resetForm() {
     formData.value = createDefaultForm()
+    originalTrackedValues.value = { price: 0, quantity: 0 }
+    isUpdateConfirmationOpen.value = false
     selectedImage.value = null
     if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value)
     imagePreviewUrl.value = ''
@@ -121,6 +166,11 @@ watch(() => [props.IsOpen, props.medicine], ([isOpen, medicine]) => {
     imagePreviewUrl.value = ''
     selectedImage.value = null
     if (medicine) {
+        originalTrackedValues.value = {
+            price: Number(medicine.price) || 0,
+            quantity: Number(medicine.quantity) || 0
+        }
+        isUpdateConfirmationOpen.value = false
         formData.value = {
             ...createDefaultForm(),
             ...medicine,
@@ -130,6 +180,7 @@ watch(() => [props.IsOpen, props.medicine], ([isOpen, medicine]) => {
         }
         errorMessage.value = ''
     } else {
+        originalTrackedValues.value = { price: 0, quantity: 0 }
         resetForm()
     }
     fetchCategories()
@@ -141,8 +192,7 @@ function closeModal() {
     emit('close')
 }
 
-async function saveMedicine() {
-    Isloading.value = true
+async function saveMedicine(confirmedChanges = false) {
     errorMessage.value = ''
 
     try {
@@ -181,6 +231,13 @@ async function saveMedicine() {
             throw new Error('Expiration date must be after the manufacturing date.')
         }
 
+        if (props.medicine && hasTrackedChanges.value && !confirmedChanges) {
+            isUpdateConfirmationOpen.value = true
+            return
+        }
+
+        isUpdateConfirmationOpen.value = false
+        Isloading.value = true
         const response = props.medicine
             ? await updateMedicine(props.medicine.id, payload, selectedImage.value)
             : await AddMedicine(payload, selectedImage.value)
@@ -227,9 +284,12 @@ async function saveMedicine() {
                 <form @submit.prevent="saveMedicine">
                     <div class="flex justify-between items-start">
                         <div>
-                            <h1 class="mt-2 font-inter text-2xl font-bold text-[#404040]">
-                                {{ props.medicine ? 'Edit Medicine' : 'Add New Medicine' }}
-                            </h1>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h1 class="mt-2 font-inter text-2xl font-bold text-[#404040]">
+                                    {{ props.medicine ? 'Edit Medicine' : 'Add New Medicine' }}
+                                </h1>
+                                
+                            </div>
                             <p class="font-inter text-sm font-medium text-[#808080]">
                                 {{ props.medicine ? 'Update medicine information.' : 'Add a new medicine to your inventory.' }}
                             </p>
@@ -303,14 +363,24 @@ async function saveMedicine() {
                             <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div class="grid gap-1">
                                     <label class="font-inter text-sm font-medium text-[#404040]">Quantity <span
-                                            class="text-red-500">*</span></label>
+                                            class="text-red-500">*</span>
+                                        <span v-if="isQuantityModified"
+                                            class="ml-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                                            Modified
+                                        </span>
+                                    </label>
                                     <input type="number" v-model="formData.quantity"
                                         class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-blue-700"
                                         placeholder="e.g. 100" min="0" required>
                                 </div>
                                 <div class="grid gap-1">
                                     <label class="font-inter text-sm font-medium text-[#404040]">Price per unit (₱) <span
-                                            class="text-red-500">*</span></label>
+                                            class="text-red-500">*</span>
+                                        <span v-if="isPriceModified"
+                                            class="ml-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                                            Modified
+                                        </span>
+                                    </label>
                                     <input type="number" v-model.number="formData.price" min="0" step="0.01"
                                         class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
                                         required>
@@ -414,6 +484,51 @@ async function saveMedicine() {
                         </button>
                     </div>
                 </form>
+            </div>
+        </section>
+    </Transition>
+    <Transition enter-active-class="transition duration-150 ease-out" enter-from-class="opacity-0"
+        enter-to-class="opacity-100" leave-active-class="transition duration-100 ease-in" leave-to-class="opacity-0">
+        <section v-if="isUpdateConfirmationOpen" role="dialog" aria-modal="true"
+            aria-labelledby="confirm-medicine-update-title"
+            class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+            <div class="w-full max-w-md rounded-xl bg-white p-6 font-inter shadow-xl">
+                <h2 id="confirm-medicine-update-title" class="text-lg font-semibold text-gray-800">
+                    Confirm medicine update
+                </h2>
+                <p class="mt-1 text-sm text-gray-500">Review the changed values before saving.</p>
+
+                <div class="mt-4 rounded-lg border border-gray-100 bg-gray-50 p-3">
+                    <p class="text-xs font-medium text-gray-500">Medicine</p>
+                    <p class="mt-1 font-medium text-gray-800">{{ formData.medicine_name }}</p>
+                </div>
+
+                <div class="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-100">
+                    <div v-for="change in trackedChanges" :key="change.field" class="p-3">
+                        <p class="text-sm font-medium text-gray-800">{{ change.field }}</p>
+                        <div class="mt-2 grid grid-cols-2 gap-3 text-sm">
+                            <div>
+                                <p class="text-xs text-gray-500">Original</p>
+                                <p class="mt-0.5 font-medium text-gray-700">{{ change.original }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500">Updated</p>
+                                <p class="mt-0.5 font-medium text-gray-700">{{ change.updated }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-5 flex justify-end gap-2">
+                    <button type="button" @click="isUpdateConfirmationOpen = false"
+                        class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-200">
+                        Cancel
+                    </button>
+                    <button type="button" @click="saveMedicine(true)" :disabled="Isloading"
+                        class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                        Confirm Update
+                    </button>
+                </div>
             </div>
         </section>
     </Transition>
