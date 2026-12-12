@@ -59,7 +59,7 @@ async function handleSubmit() {
             email: email.value,
             password: password.value,
             firstName: firstName.value,
-            middleName: middleName.value || null,
+            middleName: middleName.value,
             lastName: lastName.value,
             contactNumber: contactNumber.value,
             barangay: selectedBarangay.value
@@ -148,7 +148,7 @@ onMounted(() => {
                         </div>
                        <div class="flex flex-col gap-1">
                             <label for="middleName" class="text-[#404040] font-inter text-sm font-small">
-                                Middle name <span class="text-gray-400">(Optional)</span>
+                                Middle name <span class="text-gray-400"></span>
                             </label>
                             <input
                                 v-model="middleName"
