@@ -112,7 +112,7 @@ onMounted(async () => {
 </script>
 
 <template>
-    <div class="relative flex items-center gap-3">
+    <div class="relative z-[90] flex items-center gap-3">
         <button type="button" @click="toggleNotifications" aria-label="Open notifications"
             :aria-expanded="activePanel === 'notifications'"
             class="relative flex h-10 w-10 items-center justify-center rounded-full text-blue-700 transition hover:bg-blue-50">

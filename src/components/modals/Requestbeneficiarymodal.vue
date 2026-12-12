@@ -176,9 +176,8 @@ async function submitRequest() {
 </script>
 
 <template>
-    <div v-if="IsOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 font-inter">
-        <form
-            @submit.prevent="submitRequest"
+    <div v-if="IsOpen" class="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4 font-inter">
+        <form @submit.prevent="submitRequest"
             class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl relative overflow-hidden flex flex-col max-h-[90vh]">
 
             <!-- Modal Header -->
@@ -229,14 +228,16 @@ async function submitRequest() {
                         <label v-for="medicine in medicines" :key="medicine.id"
                             class="flex items-center gap-3 rounded-lg bg-white p-2.5 text-xs">
                             <input v-model="selectedMedicineIds" type="checkbox" :value="medicine.id"
-                                :disabled="loading || medicine.quantity <= 0"
-                                class="h-4 w-4 accent-blue-700">
+                                :disabled="loading || medicine.quantity <= 0" class="h-4 w-4 accent-blue-700">
                             <span class="min-w-0 flex-1">
-                                <span class="block font-semibold text-gray-800">{{ medicine.medicine_name }} ({{ medicine.dosage }} {{ medicine.unit }})</span>
-                                <span class="text-gray-500">{{ medicine.quantity }} in stock · ₱{{ Number(medicine.price || 0).toFixed(2) }} per unit</span>
+                                <span class="block font-semibold text-gray-800">{{ medicine.medicine_name }} ({{
+                                    medicine.dosage }} {{ medicine.unit }})</span>
+                                <span class="text-gray-500">{{ medicine.quantity }} in stock · ₱{{ Number(medicine.price
+                                    || 0).toFixed(2) }} per unit</span>
                             </span>
-                            <input v-if="selectedMedicineIds.includes(medicine.id)" v-model.number="quantities[medicine.id]"
-                                type="number" min="1" :max="medicine.quantity" :aria-label="`Quantity for ${medicine.medicine_name}`"
+                            <input v-if="selectedMedicineIds.includes(medicine.id)"
+                                v-model.number="quantities[medicine.id]" type="number" min="1" :max="medicine.quantity"
+                                :aria-label="`Quantity for ${medicine.medicine_name}`"
                                 class="w-20 rounded-lg border border-gray-200 px-2 py-1.5 text-center">
                         </label>
                     </div>
@@ -244,7 +245,8 @@ async function submitRequest() {
                         <span>Remaining budget: ₱{{ Number(allowance.remaining).toFixed(2) }}</span>
                         <span>Request total: ₱{{ requestTotal.toFixed(2) }}</span>
                     </div>
-                    <p v-if="!loading && !medicines.length" class="text-[11px] text-gray-500">No medicines are currently available.</p>
+                    <p v-if="!loading && !medicines.length" class="text-[11px] text-gray-500">No medicines are currently
+                        available.</p>
                 </div>
 
                 <!-- Prescription Upload Section -->
@@ -266,8 +268,8 @@ async function submitRequest() {
                                 <p class="text-xs font-semibold text-gray-700">Click to upload doctor's prescription</p>
                                 <p class="text-[10px] text-gray-400 mt-0.5">PNG, JPG, WebP, or PDF (Max 5MB)</p>
                             </div>
-                            <input id="prescriptionInput" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,application/pdf"
-                                @change="handleFileUpload" />
+                            <input id="prescriptionInput" type="file" class="hidden"
+                                accept="image/jpeg,image/png,image/webp,application/pdf" @change="handleFileUpload" />
                         </label>
                     </div>
 
@@ -290,7 +292,7 @@ async function submitRequest() {
                                 <p class="text-xs font-bold text-gray-800 truncate max-w-[200px]">{{
                                     prescriptionFile.name }}</p>
                                 <p class="text-[10px] text-gray-500">{{ (prescriptionFile.size / 1024 / 1024).toFixed(2)
-                                }} MB</p>
+                                    }} MB</p>
                             </div>
                         </div>
 

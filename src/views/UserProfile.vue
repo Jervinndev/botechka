@@ -302,18 +302,18 @@ onMounted(loadData)
 </script>
 
 <template>
-    <div class="mx-auto max-w-[1440px] space-y-6 pb-8 font-inter text-slate-900">
+    <div class="h-fit space-y-4 pb-4 font-sans text-slate-900">
         <header class="flex items-start justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                <h1 class="text-lg font-bold text-slate-900">
                     User Profile Management
                 </h1>
-                <p class="mt-1 text-sm text-slate-500">
+                <p class="text-sm text-slate-500">
                     Manage your account details, security, and recent activity.
                 </p>
             </div>
             <router-link :to="notificationRoute" aria-label="Open notifications"
-                class="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-blue-200 hover:text-blue-700">
+                class="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-blue-200 hover:text-blue-700">
                 <Bell :size="19" />
             </router-link>
         </header>
@@ -323,14 +323,14 @@ onMounted(loadData)
             {{ errorMessage }}
         </p>
         <div v-else-if="isLoading"
-            class="rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500 shadow-sm">
+            class="rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500">
             Loading your profile...
         </div>
 
         <template v-else-if="profile">
-            <div class="grid items-start gap-5 xl:grid-cols-[minmax(245px,0.78fr)_minmax(0,2fr)]">
-                <div class="space-y-5">
-                    <section class="overflow-hidden rounded-2xl bg-gradient-to-br from-blue-700 via-blue-700 to-indigo-800 p-6 text-white shadow-lg shadow-blue-900/10">
+            <div class="grid items-start gap-4 xl:grid-cols-[minmax(245px,0.78fr)_minmax(0,2fr)]">
+                <div class="space-y-4">
+                    <section class="overflow-hidden rounded-2xl bg-gradient-to-br from-blue-700 via-blue-700 to-indigo-800 p-5 text-white">
                         <div class="flex flex-col items-center text-center">
                             <div class="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white/25 bg-white/15 text-2xl font-bold">
                                 {{ initials }}
@@ -356,7 +356,7 @@ onMounted(loadData)
                         </div>
                     </section>
 
-                    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <section class="rounded-2xl border border-slate-200 bg-white p-4">
                         <div class="mb-4">
                             <h2 class="font-semibold text-slate-900">Contact information</h2>
                             <p class="mt-1 text-xs text-slate-500">Details associated with your profile.</p>
@@ -401,12 +401,12 @@ onMounted(loadData)
                     </section>
                 </div>
 
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                     <div class="border-b border-slate-100 pb-5">
                         <h2 class="text-lg font-semibold text-slate-900">Personal information</h2>
                         <p class="mt-1 text-sm text-slate-500">Update the details saved to your account profile.</p>
                     </div>
-                    <div class="my-5 flex items-center gap-4 rounded-xl bg-slate-50 p-4">
+                    <div class="my-4 flex items-center gap-4 rounded-xl bg-slate-50 p-4">
                         <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-700">
                             {{ initials }}
                         </div>
@@ -418,7 +418,7 @@ onMounted(loadData)
                         </div>
                     </div>
 
-                    <form class="space-y-5" @submit.prevent="saveProfile">
+                    <form class="space-y-4" @submit.prevent="saveProfile">
                         <div class="grid gap-4 sm:grid-cols-2">
                             <label class="block">
                                 <span class="mb-1.5 block text-xs font-semibold text-slate-600">First name <span class="text-red-500">*</span></span>
@@ -474,7 +474,7 @@ onMounted(loadData)
                                 Cancel
                             </button>
                             <button type="submit" :disabled="isSaving"
-                                class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+                                class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
                                 {{ isSaving ? 'Saving...' : 'Save changes' }}
                             </button>
                         </div>
@@ -482,8 +482,8 @@ onMounted(loadData)
                 </section>
             </div>
 
-            <section class="grid gap-5 lg:grid-cols-2">
-                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <section class="grid gap-4 lg:grid-cols-2">
+                <article class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                     <div class="flex items-start gap-4">
                         <span class="rounded-xl bg-amber-50 p-3 text-amber-600"><LockKeyhole :size="20" /></span>
                         <div class="min-w-0 flex-1">
@@ -502,7 +502,7 @@ onMounted(loadData)
                         </div>
                     </div>
                 </article>
-                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <article class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                     <div class="flex items-start gap-4">
                         <span class="rounded-xl bg-blue-50 p-3 text-blue-700"><ShieldCheck :size="20" /></span>
                         <div class="min-w-0 flex-1">
@@ -521,8 +521,8 @@ onMounted(loadData)
                 </article>
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <header class="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <section class="rounded-2xl border border-slate-200 bg-white">
+                <header class="flex flex-col gap-4 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
                     <div class="flex items-start gap-3">
                         <span class="rounded-xl bg-blue-50 p-2.5 text-blue-700"><Activity :size="19" /></span>
                         <div>
@@ -624,7 +624,7 @@ onMounted(loadData)
             @click.self="closePasswordModal" @keydown.esc="closePasswordModal">
             <section role="dialog" aria-modal="true" aria-labelledby="change-password-title"
                 aria-describedby="change-password-description"
-                class="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
+                class="w-full max-w-lg rounded-2xl bg-white p-4 sm:p-5">
                 <header class="mb-5">
                     <div class="flex items-start justify-between gap-4">
                         <div>
@@ -714,7 +714,7 @@ onMounted(loadData)
                             Cancel
                         </button>
                         <button type="submit" :disabled="isChangingPassword"
-                            class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
+                            class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
                             {{ isChangingPassword ? 'Updating...' : 'Update Password' }}
                         </button>
                     </footer>
