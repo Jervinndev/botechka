@@ -202,7 +202,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="relative flex items-center gap-3">
+    <div class="relative z-[1000] flex items-center gap-3">
         <button type="button" @click="toggleNotifications" aria-label="Open notifications"
             :aria-expanded="activePanel === 'notifications'"
             class="relative flex h-10 w-10 items-center justify-center rounded-full text-blue-700 transition hover:bg-blue-50">
@@ -275,7 +275,7 @@ onUnmounted(() => {
                     <span class="block truncate text-sm font-semibold text-slate-800">{{ displayName }}</span>
                     <span class="block truncate text-xs text-slate-500">{{ profile?.email }}</span>
                     <span class="mt-1 block text-xs capitalize text-blue-700">{{ profile?.role?.replace('_', ' ')
-                        }}</span>
+                    }}</span>
                 </span>
             </div>
             <p v-if="profileError" role="alert" class="mt-3 text-xs text-red-600">{{ profileError }}</p>

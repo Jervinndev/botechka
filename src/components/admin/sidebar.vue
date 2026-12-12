@@ -284,13 +284,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="h-0 min-h-0 shrink-0 overflow-visible p-0 md:h-dvh md:overflow-hidden md:py-4 md:pl-4">
+    <div class="h-0 min-h-0 shrink-0 overflow-visible p-0 md:h-dvh md:overflow-hidden md:py-0">
 
-            <aside :class="[
-                'flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border-r border-gray-200 bg-white transition-all duration-300',
-                'w-full md:shrink-0',
-                isCollapsed ? 'md:w-20' : 'md:w-80'
-            ]">
+        <aside :class="[
+            'flex h-full min-h-0 flex-col overflow-hidden border-r border-gray-200 bg-white transition-all duration-300',
+            'w-full md:shrink-0',
+            isCollapsed ? 'md:w-20' : 'md:w-80'
+        ]">
 
             <!-- Mobile header -->
             <div
