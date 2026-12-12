@@ -329,7 +329,7 @@ onBeforeUnmount(() => {
 <template>
     <Dashboardskeliton v-if="loading" />
     <section v-else ref="dashboardRoot" class="w-full">
-        <div data-dashboard-header class="flex justify-between items-center ">
+        <div data-dashboard-header class="relative z-50 flex justify-between items-center ">
             <div>
                 <h1 class="font-inter font-bold text-[#404040] text-lg">Dashboard</h1>
                 <p class="text-sm text-[#808080]">Manage your medicine resources</p>
