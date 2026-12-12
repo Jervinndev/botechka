@@ -83,7 +83,6 @@ export async function voidDistributionTransaction(transactionId) {
 
 export async function dispenseDistribution({
     beneficiaryId,
-    distributionDate,
     purpose,
     items,
     medicineRequestId = null,
@@ -150,7 +149,7 @@ export async function dispenseDistribution({
         p_dispenser_id: user.id,
         p_dispenser_name: dispenserName,
         p_dispenser_role: profile.role,
-        p_distribution_date: distributionDate,
+        p_distribution_date: new Date().toISOString(),
         p_items: selectedItems.map(item => ({
             medicine_id: item.medicineId,
             quantity: item.quantity,

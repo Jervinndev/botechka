@@ -4,7 +4,7 @@ import { ChartColumn, Printer, Download, Search } from '@lucide/vue'
 import { supabase } from '../../supabase/supabase'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
-import { formatDisplayDate } from '../../utils/dates.js'
+import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dates.js'
 
 const reportTypes = ['Category', 'Inventory', 'Dispensing', 'Beneficiary', 'Supplier', 'Audit Trail', 'Return']
 const selectedReport = ref('Category')
@@ -265,6 +265,9 @@ const reportColumns = computed(() => {
 
 function formatValue(value) {
     if (value === null || value === undefined || value === '') return '—'
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+        return formatDisplayDateTime(value, value)
+    }
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) {
         return formatDisplayDate(value, value)
     }
@@ -362,7 +365,8 @@ onMounted(() => {
                         </tr>
                         <tr v-for="(row, index) in reportRows" :key="row.id || index"
                             class="transition-colors odd:bg-white even:bg-gray-50 hover:bg-blue-50">
-                            <td v-for="([key]) in reportColumns" :key="key" class="px-4 py-3.5 text-slate-700">
+                            <td v-for="([key]) in reportColumns" :key="key"
+                                class="whitespace-pre-line px-4 py-3.5 leading-5 text-slate-700">
                                 {{ formatValue(row[key]) }}
                             </td>
                         </tr>

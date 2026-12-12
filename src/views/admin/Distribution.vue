@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router'
 import {
     Search,
@@ -32,7 +32,7 @@ import TablePagination from '../../components/TablePagination.vue'
 import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { isWithinDateRange } from '../../utils/dateRange.js'
-import { formatDisplayDate } from '../../utils/dates.js'
+import { formatDisplayDateTime } from '../../utils/dates.js'
 import { getCachedMyProfile, getMyProfile } from '../../services/Authservices'
 import { formatMedicineSpec } from '../../utils/medicineSpec.js'
 
@@ -48,11 +48,13 @@ const purposes = ref([])
 const selectedBeneficiaryId = ref('')
 const beneficiaryQuery = ref('')
 const isBeneficiarySearchFocused = ref(false)
+const beneficiarySearchInput = ref(null)
 const selectedPurposeId = ref('')
 const activeMedicineRequest = ref(null)
 const activeBeneficiaryRequests = ref([])
 const activeRequestsError = ref('')
 const activeRequestsFetchId = ref(0)
+const activeRequestsBeneficiaryId = ref('')
 const isConfirmDispenseOpen = ref(false)
 const isDispensing = ref(false)
 const alertMessage = ref('')
@@ -102,6 +104,10 @@ const activeRequestItems = computed(() => activeBeneficiaryRequests.value.flatMa
         status: request.status
     }))
 ))
+const hasActiveRequestWarning = computed(() =>
+    String(selectedBeneficiaryId.value) === activeRequestsBeneficiaryId.value
+    && activeRequestItems.value.length > 0
+)
 const dispensedByName = computed(() => {
     const name = [
         dispenserProfile.value?.fname,
@@ -116,8 +122,10 @@ const dispenserRole = computed(() => {
 })
 const filteredBeneficiaries = computed(() => {
     const query = beneficiaryQuery.value.trim().toLowerCase()
+    if (!query) return beneficiaries.value
+
     return beneficiaries.value.filter((beneficiary) =>
-        !query || getBeneficiaryName(beneficiary).toLowerCase().includes(query)
+        getBeneficiaryName(beneficiary).toLowerCase().includes(query)
     ).slice(0, 8)
 })
 const selectedPurpose = computed(() => purposes.value.find(
@@ -194,30 +202,36 @@ function selectBeneficiary(beneficiary) {
     fetchActiveRequestsForBeneficiary(beneficiary)
 }
 
-function handleBeneficiarySearchInput() {
+function clearActiveRequestCheck() {
     activeRequestsFetchId.value += 1
-    selectedBeneficiaryId.value = ''
-    activeMedicineRequest.value = null
-    selectedMedicines.value = []
     activeBeneficiaryRequests.value = []
     activeRequestsError.value = ''
+    activeRequestsBeneficiaryId.value = ''
+}
+
+function handleBeneficiarySearchInput() {
+    clearActiveRequestCheck()
+    selectedBeneficiaryId.value = ''
+    isBeneficiarySearchFocused.value = true
+    activeMedicineRequest.value = null
+    selectedMedicines.value = []
     IsmodalOpen.value = false
 }
 
 async function fetchActiveRequestsForBeneficiary(beneficiary) {
-    const fetchId = ++activeRequestsFetchId.value
-    activeBeneficiaryRequests.value = []
-    activeRequestsError.value = ''
-    if (!beneficiary?.profile_id) {
-        activeRequestsError.value = 'This beneficiary has no linked account, so existing medicine requests cannot be checked.'
+    clearActiveRequestCheck()
+    const fetchId = activeRequestsFetchId.value
+    if (!beneficiary?.beneficiary_id) {
+        activeRequestsError.value = 'Choose a beneficiary to check existing requests.'
         return
     }
 
     try {
-        const requests = await getActiveMedicineRequestsForBeneficiary(beneficiary.profile_id)
+        const requests = await getActiveMedicineRequestsForBeneficiary(beneficiary.beneficiary_id)
         if (fetchId !== activeRequestsFetchId.value
-            || selectedBeneficiaryId.value !== beneficiary.beneficiary_id) return
+            || String(selectedBeneficiaryId.value) !== String(beneficiary.beneficiary_id)) return
         activeBeneficiaryRequests.value = requests
+        activeRequestsBeneficiaryId.value = String(beneficiary.beneficiary_id)
     } catch (error) {
         if (fetchId !== activeRequestsFetchId.value) return
         console.error('Unable to check active medicine requests for beneficiary:', error)
@@ -231,12 +245,14 @@ function requestStatusLabel(status) {
 
 function hideBeneficiaryMatches() {
     window.setTimeout(() => {
-        isBeneficiarySearchFocused.value = false
+        if (document.activeElement !== beneficiarySearchInput.value) {
+            isBeneficiarySearchFocused.value = false
+        }
     }, 100)
 }
 
 function formatDistributionDate(date) {
-    return formatDisplayDate(date)
+    return formatDisplayDateTime(date)
 }
 
 function getTransactionCategories(transaction) {
@@ -357,9 +373,9 @@ async function fetchBeneficiaries(preselect = null) {
     beneficiaries.value = result.data || []
     optionsError.value = ''
     if (preselect) {
+        clearActiveRequestCheck()
         selectedBeneficiaryId.value = preselect.beneficiary_id
         beneficiaryQuery.value = getBeneficiaryName(preselect)
-        fetchActiveRequestsForBeneficiary(preselect)
     }
 }
 
@@ -410,9 +426,9 @@ async function loadRequestForDispensing(requestId) {
     }
 
     try {
+        clearActiveRequestCheck()
         selectedBeneficiaryId.value = beneficiary.beneficiary_id
         beneficiaryQuery.value = getBeneficiaryName(beneficiary)
-        await fetchActiveRequestsForBeneficiary(beneficiary)
         const inventory = await getMedicines()
         const requestItems = request.items.map((item) => {
             const medicine = inventory.find((entry) => entry.id === item.medicine_id)
@@ -498,18 +514,17 @@ function removeMedicine(medicineId) {
 }
 
 function clearDistributionForm() {
-    activeRequestsFetchId.value += 1
+    clearActiveRequestCheck()
     selectedBeneficiaryId.value = ''
     beneficiaryQuery.value = ''
-    isBeneficiarySearchFocused.value = false
+    isBeneficiarySearchFocused.value = true
     selectedPurposeId.value = ''
     activeMedicineRequest.value = null
-    activeBeneficiaryRequests.value = []
-    activeRequestsError.value = ''
     IsmodalOpen.value = false
     selectedMedicines.value = []
     alertMessage.value = ''
     successMessage.value = ''
+    nextTick(() => beneficiarySearchInput.value?.focus())
 
     if (route.query.requestId) {
         const query = { ...route.query }
@@ -556,7 +571,6 @@ async function confirmDispense() {
         const beneficiary = selectedBeneficiary.value
         await dispenseDistribution({
             beneficiaryId: selectedBeneficiaryId.value,
-            distributionDate: new Date().toISOString(),
             purpose: selectedPurpose.value.purpose_name,
             items: selectedMedicines.value,
             medicineRequestId: activeMedicineRequest.value?.request_id || null
@@ -663,7 +677,7 @@ watch(() => route.query.requestId, (requestId) => {
                             </button>
                         </div>
                         <div class="relative mt-3">
-                            <input v-model="beneficiaryQuery" type="search" :disabled="isLoadingOptions"
+                            <input ref="beneficiarySearchInput" v-model="beneficiaryQuery" type="search" :disabled="isLoadingOptions"
                                 placeholder="Search beneficiary by name..."
                                 @focus="isBeneficiarySearchFocused = true" @blur="hideBeneficiaryMatches"
                                 @input="handleBeneficiarySearchInput"
@@ -679,13 +693,16 @@ watch(() => route.query.requestId, (requestId) => {
                                 </li>
                             </ul>
                         </div>
-                        <p v-if="selectedBeneficiary" class="mt-2 text-xs text-emerald-700">
-                            Selected: {{ getBeneficiaryName(selectedBeneficiary) }}
-                        </p>
+                        
                         <p v-if="selectedBeneficiary && activeRequestsError" role="alert"
                             class="mt-2 text-xs text-red-700">{{ activeRequestsError }}</p>
-                        <div v-if="activeRequestItems.length" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                            <p class="text-sm font-semibold text-amber-900">Existing Medicine Requests Found</p>
+                        <div v-if="hasActiveRequestWarning" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                            <p class="text-sm font-semibold text-amber-900">
+                                This beneficiary already has an active medicine request.
+                            </p>
+                            <p class="mt-1 text-xs text-amber-800">
+                                Review the request before releasing medicine to avoid duplicate requests or releases.
+                            </p>
                             <div class="mt-2 overflow-x-auto">
                                 <table class="w-full min-w-[420px] text-left text-xs text-amber-950">
                                     <thead>
@@ -707,14 +724,11 @@ watch(() => route.query.requestId, (requestId) => {
                                         </tr>
                                     </tbody>
                                 </table>
-                                <p class="mt-2 text-[11px] text-amber-800">
-                                    Medicines with active requests cannot be added to direct dispensing. Use the approved request selector to fulfill them.
-                                </p>
                             </div>
                         </div>
                     </div>
                     <div class="mt-4 p-4 border border-black/10 rounded-xl">
-                        <label class="block text-sm font-medium text-gray-700">Approved medicine request</label>
+                        <label class="block text-sm font-medium text-gray-700">Approved Medicine Request</label>
                         <select :value="activeMedicineRequest?.request_id || ''"
                             @change="loadRequestForDispensing($event.target.value)"
                             class="mt-2 w-full rounded-xl border border-black/10 bg-white p-2.5 text-sm text-gray-600 outline-none focus:border-blue-500">
@@ -951,12 +965,11 @@ watch(() => route.query.requestId, (requestId) => {
             <div class="bg-white flex flex-col gap-4 min-w-0 rounded-lg p-4">
                 <div class="grid gap-3">
                     <div class="w-full flex flex-col sm:flex-row sm:justify-between gap-3">
-                        <div class="relative w-full sm:max-w-[300px]">
+                        <div class="relative w-full sm:max-w-[700px]">
                             <input v-model="transactionSearchQuery" type="search" placeholder="Search dispensing records..."
                                 class="p-2 bg-gray-100 w-full rounded-md" />
                         </div>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
+                           <div class="flex flex-wrap items-center gap-2">
                         <select v-model="transactionCategory"
                             class="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600 outline-none focus:border-blue-500">
                             <option value="">All Categories</option>
@@ -966,16 +979,17 @@ watch(() => route.query.requestId, (requestId) => {
                         </select>
                         <VueDatePicker v-model="transactionDateRange" range :partial-range="false"
                             :enable-time-picker="true" placeholder="From - To" auto-apply
-                            class="min-w-[260px]" />
+                            class="min-w-[340px]" />
                         <select v-model="transactionStatusFilter"
                             class="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600 outline-none focus:border-blue-500">
                             <option value="all">All Statuses</option>
                             <option value="dispensed">Dispensed</option>
                             <option value="partially returned">Partially returned</option>
                             <option value="returned">Returned</option>
-                            <option value="voided">Voided</option>
                         </select>
                     </div>
+                    </div>
+                 
                 </div>
                 <div class="w-full overflow-x-auto border border-gray-100 rounded-lg">
                     <table class="w-full min-w-[1500px] border-collapse text-left">
@@ -1017,7 +1031,7 @@ watch(() => route.query.requestId, (requestId) => {
                                     <td class="min-w-[110px] px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
                                         DIST-{{ String(transaction.distribution_transaction_id).padStart(4, '0') }}
                                     </td>
-                                    <td class="min-w-[130px] px-4 py-3 text-sm text-gray-500 whitespace-nowrap">
+                                    <td class="min-w-[130px] px-4 py-3 text-sm leading-5 text-gray-500 whitespace-pre-line">
                                         {{ formatDistributionDate(transaction.distribution_date) }}
                                     </td>
                                     <td class="min-w-[200px] px-4 py-3">
@@ -1164,7 +1178,7 @@ watch(() => route.query.requestId, (requestId) => {
                     </div>
                     <div>
                         <dt class="text-xs text-gray-400">Date &amp; Time</dt>
-                        <dd class="mt-1 text-sm font-medium text-gray-700">
+                        <dd class="mt-1 whitespace-pre-line text-sm font-medium leading-5 text-gray-700">
                             {{ formatDistributionDate(viewedTransaction.distribution_date) }}
                         </dd>
                     </div>
@@ -1300,7 +1314,8 @@ watch(() => route.query.requestId, (requestId) => {
                                 <span class="font-medium text-gray-700">{{ item.medicine_name }}</span>
                                 <span>{{ returnRecord.quantity }} returned</span>
                                 <span>{{ returnRecord.medicine_condition || '—' }}</span>
-                                <span v-if="returnRecord.created_at || returnRecord.returned_at" class="text-gray-400">
+                                <span v-if="returnRecord.created_at || returnRecord.returned_at"
+                                    class="whitespace-pre-line leading-5 text-gray-400">
                                     {{ formatDistributionDate(returnRecord.created_at || returnRecord.returned_at) }}
                                 </span>
                             </li>

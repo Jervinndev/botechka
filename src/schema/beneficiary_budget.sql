@@ -481,6 +481,7 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_user_id UUID := auth.uid();
+    v_distribution_date TIMESTAMPTZ := clock_timestamp();
     v_dispenser public.profiles%ROWTYPE;
     v_dispenser_name TEXT;
     v_dispenser_role TEXT;
@@ -593,13 +594,13 @@ BEGIN
             v_beneficiary.budget_outstanding_amount;
     END IF;
 
-    v_year := EXTRACT(YEAR FROM timezone('Asia/Manila', p_distribution_date))::INTEGER;
+    v_year := EXTRACT(YEAR FROM timezone('Asia/Manila', v_distribution_date))::INTEGER;
     IF v_year <> v_beneficiary.budget_year THEN
         RAISE EXCEPTION 'Dispensing date must be in the beneficiary''s current budget year.';
     END IF;
 
     v_transaction_id := public.dispense_distribution(
-        p_beneficiary_id, p_distribution_date, p_purpose, p_items, p_remarks
+        p_beneficiary_id, v_distribution_date, p_purpose, p_items, p_remarks
     );
 
     UPDATE public.distribution_transactions
