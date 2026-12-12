@@ -1,8 +1,8 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { Pencil, Eye, Archive, RotateCcw, X, ChevronDown, FileSpreadsheet } from '@lucide/vue'
-import { getMedicines } from '../../services/Fetches'
+import { useRoute, useRouter } from 'vue-router'
+import { Pencil, Eye, Archive, RotateCcw, X, FileSpreadsheet } from '@lucide/vue'
+import { getCategories, getMedicines } from '../../services/Fetches'
 import AddMedicineModal from '../../components/modals/Addmedicine.vue'
 import Addnewstocks from '../../components/modals/Addnewstocks.vue'
 import InventorySkeleton from '../../Skelitonloader/inventoryskeliton.vue'
@@ -14,9 +14,11 @@ import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '.
 import readXlsxFile from 'read-excel-file/browser'
 
 const medicines = ref([])
+const categories = ref([])
 const dateRange = ref(null)
 const selectedInventoryFilter = ref('all')
 const route = useRoute()
+const router = useRouter()
 const isLoading = ref(false)
 const isAddModalOpen = ref(false)
 const IsAddstockOpen = ref(false)
@@ -27,6 +29,7 @@ const currentPage = ref(1)
 const pageSize = 10
 const actionError = ref('')
 const fetchError = ref('')
+const categoryError = ref('')
 const isImporting = ref(false)
 const importInput = ref(null)
 const expiryAlertDays = ref(DEFAULT_EXPIRATION_ALERT_DAYS)
@@ -149,6 +152,10 @@ async function fetchInventory() {
     }
 }
 
+function viewMedicine(medicine) {
+    selectedMedicine.value = medicine
+}
+
 function openEditMedicine(medicine) {
     selectedMedicine.value = medicine
     isEditModalOpen.value = true
@@ -181,15 +188,59 @@ function handleStockSaved() {
     fetchInventory()
 }
 
+async function fetchInventoryCategories() {
+    categoryError.value = ''
+    try {
+        categories.value = await getCategories()
+    } catch (error) {
+        console.error('Error fetching inventory categories:', error)
+        categories.value = []
+        categoryError.value = error.message || 'Unable to load medicine categories.'
+    }
+}
+
+const selectedCategory = computed({
+    get() {
+        const category = route.query.category
+        return Array.isArray(category) ? category[0] || '' : category || ''
+    },
+    set(category) {
+        router.replace({
+            query: {
+                ...route.query,
+                category: category || undefined
+            }
+        })
+    }
+})
+
+const availableCategories = computed(() => {
+    const categoryNames = new Map()
+    const names = [
+        ...categories.value.map(category => category.category_name),
+        ...medicines.value.map(medicine => medicine.category)
+    ]
+
+    for (const name of names) {
+        const categoryName = String(name || '').trim()
+        const normalizedName = categoryName.toLowerCase()
+        if (categoryName && !categoryNames.has(normalizedName)) {
+            categoryNames.set(normalizedName, categoryName)
+        }
+    }
+
+    return [...categoryNames.values()].sort((first, second) => first.localeCompare(second))
+})
+
 const matchingMedicines = computed(() => {
-    const categoryQuery = String(route.query.category || '').trim().toLowerCase()
+    const categoryQuery = selectedCategory.value.trim().toLowerCase()
     const query = searchQuery.value.trim().toLowerCase()
 
     return medicines.value.filter(med => {
         const matchesCategory = !categoryQuery ||
-            med.category?.trim().toLowerCase() === categoryQuery
+            String(med.category || '').trim().toLowerCase() === categoryQuery
         const matchesSearch = !query ||
-            med.category?.toLowerCase().includes(query) ||
+            String(med.category || '').toLowerCase().includes(query) ||
             med.medicine_name?.toLowerCase().includes(query) ||
             med.medicine_id?.toLowerCase().includes(query) ||
             med.supplier?.toLowerCase().includes(query)
@@ -294,6 +345,7 @@ onMounted(() => {
     loadExpiryThreshold()
     window.addEventListener('botechka:configuration-updated', loadExpiryThreshold)
     fetchInventory()
+    fetchInventoryCategories()
 })
 
 onUnmounted(() => {
@@ -340,14 +392,18 @@ onUnmounted(() => {
                     <h1 class="text-sm">Filter by category</h1>
                 </div>
                 <div class="flex">
-                    <button class="flex gap-2 p-1.5 px-3 bg-blue-700 text-white rounded-md">
-                        All
-                        <ChevronDown />
-                    </button>
+                    <select v-model="selectedCategory" aria-label="Filter inventory by category"
+                        class="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600 outline-none focus:border-blue-500">
+                        <option value="">All Categories</option>
+                        <option v-for="category in availableCategories" :key="category" :value="category">
+                            {{ category }}
+                        </option>
+                    </select>
                 </div>
                 <VueDatePicker v-model="dateRange" range :partial-range="false" :enable-time-picker="true"
                     placeholder="From - To" auto-apply class="min-w-[350px]" />
             </div>
+            <p v-if="categoryError" role="alert" class="mt-2 text-sm text-red-600">{{ categoryError }}</p>
             <div
                 class="flex items-center justify-between gap-4 mt-4 p-2 rounded-md bg-white 2xl:w-fit w-full font-inter text-sm">
                 <span>{{ searchfilter.length }} Medicines found</span>
@@ -451,7 +507,7 @@ onUnmounted(() => {
                         </div>
                     </td>
                         <td class="p-3 flex items-center gap-2">
-                            <button title="View" @click="selectedMedicine = med"
+                            <button title="View" @click="viewMedicine(med)"
                                 class="p-1.5 text-gray-500 border border-gray-300 hover:bg-blue-50 rounded-lg transition">
                                 <Eye size="22" />
                             </button>
@@ -544,7 +600,7 @@ onUnmounted(() => {
                     </dl>
 
                     <div class="mt-4 grid grid-cols-3 gap-2 border-t border-gray-100 pt-3">
-                        <button type="button" title="View" @click="selectedMedicine = med"
+                        <button type="button" title="View" @click="viewMedicine(med)"
                             class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 transition hover:bg-blue-50">
                             <Eye :size="16" />
                             <span>View</span>
@@ -600,8 +656,8 @@ onUnmounted(() => {
             @click.self="selectedMedicine = null">
             <section role="dialog" aria-modal="true" aria-labelledby="medicine-details-title"
                 class="w-full max-w-xl rounded-xl bg-white p-6 shadow-xl">
-                <div class="flex items-start justify-between">
-                    <div class="flex min-w-0 items-center gap-3">
+                <div class="flex items-start justify-between gap-4">
+                    <div class="flex min-w-0 flex-1 items-center gap-3">
                         <img v-if="selectedMedicine.image_url" :src="selectedMedicine.image_url"
                             :alt="`${selectedMedicine.medicine_name} image`"
                             class="h-10 w-10 shrink-0 rounded-lg object-cover">
@@ -609,78 +665,72 @@ onUnmounted(() => {
                             class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-xs text-gray-400">
                             No image
                         </div>
-                        <div class="min-w-0">
-                            <h2 id="medicine-details-title" class="text-xl font-bold text-gray-800">{{
-                                selectedMedicine.medicine_name }}</h2>
-                            <p class="mt-1 text-sm text-gray-500">{{ selectedMedicine.medicine_id }}</p>
+                        <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                            <div class="min-w-0">
+                                <h2 id="medicine-details-title" class="break-words text-xl font-bold text-gray-800">
+                                    {{ selectedMedicine.medicine_name }}
+                                </h2>
+                                <p class="mt-1 text-sm text-gray-500">{{ selectedMedicine.medicine_id }}</p>
+                            </div>
+                            <span :class="{
+                                'bg-green-100 text-green-700': !isLowStock(selectedMedicine) && !isOutOfStock(selectedMedicine),
+                                'bg-yellow-100 text-yellow-700': isLowStock(selectedMedicine),
+                                'bg-red-100 text-red-700': isOutOfStock(selectedMedicine)
+                            }" class="inline-flex shrink-0 rounded-full px-3 py-1 text-xs font-medium">
+                                {{ isOutOfStock(selectedMedicine)
+                                    ? 'Out of Stock'
+                                    : isLowStock(selectedMedicine)
+                                        ? 'Low Stock'
+                                        : 'Available'
+                                }}
+                            </span>
                         </div>
                     </div>
                     <button type="button" aria-label="Close" @click="selectedMedicine = null"
                         class="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
                         <X :size="18" />
                     </button>
-
-                    
                 </div>
-                <dl class="mt-5 grid gap-4 sm:grid-cols-2">
-                    <div>
-                    <dt class="text-xs text-gray-500">Status</dt>
-                    <dd class="mt-1">
-                        <span
-                            :class="{
-                                'bg-green-100 text-green-700': !isLowStock(selectedMedicine) && !isOutOfStock(selectedMedicine),
-                                'bg-yellow-100 text-yellow-700': isLowStock(selectedMedicine),
-                                'bg-red-100 text-red-700': isOutOfStock(selectedMedicine)
-                            }"
-                            class="inline-flex rounded-full px-3 py-1 text-xs font-medium"
-                        >
-                            {{ isOutOfStock(selectedMedicine)
-                                ? 'Out of Stock'
-                                : isLowStock(selectedMedicine)
-                                    ? 'Low Stock'
-                                    : 'Available'
-                            }}
-                        </span>
-                    </dd>
-                </div>
+                <dl class="mt-5 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
                     <div>
                         <dt class="text-xs text-gray-500">Category</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.category }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-gray-500">Quantity</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.quantity }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-gray-500">Price per unit</dt>
-                        <dd class="mt-1 text-sm font-medium">₱{{ Number(selectedMedicine.price || 0).toFixed(2) }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-gray-500">Restock level</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.restock_level ?? 10 }}</dd>
+                        <dd class="mt-1 font-medium">{{ selectedMedicine.category || '—' }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-gray-500">Dosage / Unit</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.dosage }} / {{ selectedMedicine.unit }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-gray-500">Batch number</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.batch_number }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-gray-500">Supplier</dt>
-                        <dd class="mt-1 text-sm font-medium">{{ selectedMedicine.supplier }}</dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-gray-500">Manufacturing Date</dt>
-                        <dd class="mt-1 text-sm font-medium">
-                            {{ formatDisplayDate(selectedMedicine.manufacturing_date) }}
+                        <dd class="mt-1 font-medium">
+                            {{ selectedMedicine.dosage || '—' }} / {{ selectedMedicine.unit || '—' }}
                         </dd>
                     </div>
                     <div>
+                        <dt class="text-xs text-gray-500">Quantity</dt>
+                        <dd class="mt-1 font-medium">{{ quantityOf(selectedMedicine) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Restock level</dt>
+                        <dd class="mt-1 font-medium">{{ selectedMedicine.restock_level ?? 10 }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Price per unit</dt>
+                        <dd class="mt-1 font-medium">₱{{ Number(selectedMedicine.price || 0).toFixed(2) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Supplier</dt>
+                        <dd class="mt-1 font-medium">{{ selectedMedicine.supplier || '—' }}</dd>
+                    </div>
+                    <div class="sm:col-span-1">
+                        <dt class="text-xs text-gray-500">Batch number</dt>
+                        <dd class="mt-1 font-medium">{{ selectedMedicine.batch_number || '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500 sm:row-span-2">Manufacturing Date</dt>
+                        <dd class="mt-1 font-medium">
+                            {{ formatDisplayDate(selectedMedicine.manufacturing_date) }}
+                        </dd>
+                    </div>
+                    <div class="sm:col-span-1">
                         <dt class="text-xs text-gray-500">Expiration date</dt>
-                        <dd class="mt-1 text-sm font-medium"> {{ formatDisplayDate(selectedMedicine.expiration_date) }} </dd>
+                        <dd class="mt-1 font-medium">{{ formatDisplayDate(selectedMedicine.expiration_date) }}</dd>
                     </div>
                 </dl>
             </section>

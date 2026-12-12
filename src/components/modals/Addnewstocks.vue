@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Plus, X } from '@lucide/vue'
 import { supabase } from '../../supabase/supabase.js'
 import { addMedicineStock } from '../../services/Medicines'
@@ -13,10 +13,15 @@ const props = defineProps({
 const emit = defineEmits(['close', 'saved'])
 
 const Isloading = ref(false)
+const isMedicinesLoading = ref(false)
 const errorMessage = ref('')
 const medicines = ref([])
 const suppliers = ref([])
 const isNewBatch = ref(false)
+const medicineSearch = ref('')
+const medicineSearchInput = ref(null)
+const isMedicineListOpen = ref(false)
+const activeMedicineIndex = ref(-1)
 const today = getLocalDateString()
 
 const formData = ref({
@@ -29,6 +34,16 @@ const formData = ref({
 })
 
 const selectedMedicine = ref(null)
+const filteredMedicines = computed(() => {
+    const query = medicineSearch.value.trim().toLowerCase()
+    if (!query) return []
+
+    return medicines.value.filter(medicine =>
+        medicine.medicine_name?.toLowerCase().includes(query) ||
+        medicine.medicine_id?.toLowerCase().includes(query)
+    )
+})
+
 const manufacturingDateMax = computed(() =>
     getEarlierDate(today, addDaysToDate(formData.value.expiration_date, -1))
 )
@@ -38,20 +53,23 @@ const expirationDateMin = computed(() =>
 
 async function fetchMedicines() {
     errorMessage.value = ''
-    const { data, error } = await supabase
-        .from('medicines')
-        .select('id, medicine_id, medicine_name, category, dosage, unit, quantity, batch_number, supplier, manufacturing_date, expiration_date')
-        .is('archived_at', null)
-        .order('medicine_name')
+    isMedicinesLoading.value = true
+    try {
+        const { data, error } = await supabase
+            .from('medicines')
+            .select('id, medicine_id, medicine_name, category, dosage, unit, quantity, batch_number, supplier, manufacturing_date, expiration_date')
+            .is('archived_at', null)
+            .order('medicine_name')
 
-    if (error) {
-        errorMessage.value = 'Failed to load medicines.'
-        console.error(error)
+        if (error) throw error
+        medicines.value = data || []
+    } catch (error) {
+        errorMessage.value = error.message || 'Failed to load medicines.'
+        console.error('Failed to load medicines:', error)
         medicines.value = []
-        return
+    } finally {
+        isMedicinesLoading.value = false
     }
-
-    medicines.value = data || []
 }
 
 async function fetchSuppliers() {
@@ -64,10 +82,42 @@ async function fetchSuppliers() {
     }
 }
 
-function selectMedicine() {
-    selectedMedicine.value = medicines.value.find(
-        medicine => medicine.id === formData.value.selectedMedicine
-    ) || null
+function handleMedicineSearch() {
+    activeMedicineIndex.value = -1
+    if (selectedMedicine.value) {
+        clearSelectedMedicine()
+    }
+
+    errorMessage.value = ''
+    isMedicineListOpen.value = true
+}
+
+function clearSelectedMedicine() {
+    selectedMedicine.value = null
+    formData.value.selectedMedicine = ''
+    formData.value.quantity = 1
+    formData.value.batch_number = ''
+    formData.value.supplier = ''
+    formData.value.manufacturing_date = ''
+    formData.value.expiration_date = ''
+    isNewBatch.value = false
+}
+
+function clearMedicineSearch() {
+    medicineSearch.value = ''
+    clearSelectedMedicine()
+    errorMessage.value = ''
+    activeMedicineIndex.value = -1
+    isMedicineListOpen.value = true
+    nextTick(() => medicineSearchInput.value?.focus())
+}
+
+function selectMedicine(medicine) {
+    selectedMedicine.value = medicine
+    formData.value.selectedMedicine = medicine.id
+    medicineSearch.value = `${medicine.medicine_name} (${medicine.medicine_id})`
+    isMedicineListOpen.value = false
+    activeMedicineIndex.value = -1
 
     formData.value.quantity = 1
     formData.value.batch_number = selectedMedicine.value?.batch_number || ''
@@ -100,8 +150,31 @@ function resetForm() {
     }
 
     selectedMedicine.value = null
+    medicineSearch.value = ''
+    isMedicineListOpen.value = false
+    activeMedicineIndex.value = -1
     isNewBatch.value = false
     errorMessage.value = ''
+}
+
+function handleMedicineSearchKeydown(event) {
+    if (event.key === 'ArrowDown' && filteredMedicines.value.length > 0) {
+        event.preventDefault()
+        isMedicineListOpen.value = true
+        activeMedicineIndex.value = (activeMedicineIndex.value + 1) % filteredMedicines.value.length
+    } else if (event.key === 'ArrowUp' && filteredMedicines.value.length > 0) {
+        event.preventDefault()
+        isMedicineListOpen.value = true
+        activeMedicineIndex.value = activeMedicineIndex.value <= 0
+            ? filteredMedicines.value.length - 1
+            : activeMedicineIndex.value - 1
+    } else if (event.key === 'Enter' && isMedicineListOpen.value && activeMedicineIndex.value >= 0) {
+        event.preventDefault()
+        selectMedicine(filteredMedicines.value[activeMedicineIndex.value])
+    } else if (event.key === 'Escape') {
+        isMedicineListOpen.value = false
+        activeMedicineIndex.value = -1
+    }
 }
 
 function closeModal() {
@@ -216,18 +289,57 @@ watch(() => props.IsOpen, isOpen => {
 
                     <div class="mt-6 grid grid-cols-1 gap-6">
                         <div class="grid gap-1">
-                            <label class="font-inter text-sm font-medium text-[#404040]">Medicine <span
+                            <label for="medicine-search" class="font-inter text-sm font-medium text-[#404040]">Medicine <span
                                     class="text-red-500">*</span></label>
-                            <select v-model="formData.selectedMedicine" @change="selectMedicine"
-                                class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                                required>
-                                <option value="">-- Select Medicine --</option>
-                                <option v-for="medicine in medicines" :key="medicine.id" :value="medicine.id">
-                                    {{ medicine.medicine_name }} ({{ medicine.medicine_id }})
-                                </option>
-                            </select>
-                            <p v-if="medicines.length === 0" class="text-xs text-gray-500">No medicines found. Add a
-                                medicine first.</p>
+                            <div class="relative">
+                                <input id="medicine-search" ref="medicineSearchInput" v-model="medicineSearch"
+                                    type="text" role="combobox"
+                                    aria-autocomplete="list" aria-controls="medicine-search-results"
+                                    :aria-expanded="isMedicineListOpen"
+                                    :aria-activedescendant="activeMedicineIndex >= 0
+                                        ? `medicine-option-${activeMedicineIndex}`
+                                        : undefined"
+                                    autocomplete="off" placeholder="Search medicine name or ID..."
+                                    @input="handleMedicineSearch" @focus="isMedicineListOpen = true"
+                                    @blur="isMedicineListOpen = false"
+                                    @keydown="handleMedicineSearchKeydown"
+                                    :class="{ 'pr-10': medicineSearch }"
+                                    class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                                    required>
+                                <button v-if="medicineSearch" type="button" aria-label="Clear medicine search"
+                                    title="Clear medicine search" @mousedown.prevent @click="clearMedicineSearch"
+                                    class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 transition hover:text-gray-700">
+                                    <X :size="16" />
+                                </button>
+                                <div v-if="isMedicineListOpen" id="medicine-search-results" role="listbox"
+                                    class="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                                    <p v-if="isMedicinesLoading" class="px-3 py-2 text-sm text-gray-500">
+                                        Loading medicines...
+                                    </p>
+                                    <p v-else-if="medicineSearch.trim() && filteredMedicines.length === 0"
+                                        class="px-3 py-2 text-sm text-gray-500">
+                                        No matching medicine found.
+                                    </p>
+                                    <p v-else-if="!medicineSearch.trim() && medicines.length > 0"
+                                        class="px-3 py-2 text-sm text-gray-500">
+                                        Type a medicine name or ID to search.
+                                    </p>
+                                    <button v-for="(medicine, index) in filteredMedicines" :id="`medicine-option-${index}`"
+                                        :key="medicine.id" type="button" role="option"
+                                        :aria-selected="selectedMedicine?.id === medicine.id"
+                                        @mousedown.prevent @click="selectMedicine(medicine)"
+                                        :class="activeMedicineIndex === index
+                                            ? 'bg-blue-50 text-blue-800'
+                                            : 'text-gray-700 hover:bg-gray-50'"
+                                        class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm">
+                                        <span class="font-medium">{{ medicine.medicine_name }}</span>
+                                        <span class="shrink-0 text-xs text-gray-500">{{ medicine.medicine_id }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <p v-if="medicines.length === 0 && !isMedicinesLoading" class="text-xs text-gray-500">
+                                No medicines found. Add a medicine first.
+                            </p>
                         </div>
 
                         <div class="grid gap-2">
@@ -274,7 +386,7 @@ watch(() => props.IsOpen, isOpen => {
                                 </div>
                             </div>
                             <p v-if="selectedMedicine" class="font-inter text-sm font-medium text-[#808080]">
-                                Current stock: {{ selectedMedicine.quantity ?? 0 }} {{ selectedMedicine.unit }}
+                                Current stock: {{ selectedMedicine.quantity ?? 0 }}
                             </p>
                         </div>
 
