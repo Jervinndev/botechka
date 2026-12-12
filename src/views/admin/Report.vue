@@ -7,7 +7,9 @@ import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dates.js'
 
 const reportTypes = ['Category', 'Inventory', 'Dispensing', 'Beneficiary', 'Supplier', 'Audit Trail', 'Return']
+const inventoryStatusFilters = ['All', 'Expired', 'Low Stock', 'Out of Stock']
 const selectedReport = ref('Category')
+const inventoryStatusFilter = ref('All')
 const searchQuery = ref('')
 const startDate = ref('')
 const endDate = ref('')
@@ -75,6 +77,20 @@ function inDateRange(dateValue) {
     return true
 }
 
+function isExpired(expirationDate) {
+    if (!expirationDate) return false
+
+    const expirationDay = String(expirationDate).slice(0, 10)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(expirationDay)) {
+        const now = new Date()
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        return expirationDay < today
+    }
+
+    const expiration = new Date(expirationDate)
+    return !Number.isNaN(expiration.getTime()) && expiration < new Date()
+}
+
 function getTransactionGrossValue(transaction) {
     return (transaction.distribution_items || []).reduce(
         (total, item) => total + Number(item.unit_price || 0) * Number(item.quantity || 0), 0
@@ -120,7 +136,16 @@ const reportRows = computed(() => {
             status: row.outOfStock || row.lowStock ? 'Low' : 'Healthy'
         }))
     } else if (selectedReport.value === 'Inventory') {
-        rows = medicines.filter((medicine) => inDateRange(medicine.created_at)).map((medicine) => ({
+        rows = medicines.filter((medicine) => {
+            if (!inDateRange(medicine.created_at)) return false
+
+            const quantity = Number(medicine.quantity)
+            const restockLevel = Number(medicine.restock_level)
+            if (inventoryStatusFilter.value === 'Expired') return isExpired(medicine.expiration_date)
+            if (inventoryStatusFilter.value === 'Low Stock') return quantity > 0 && quantity <= restockLevel
+            if (inventoryStatusFilter.value === 'Out of Stock') return quantity === 0
+            return true
+        }).map((medicine) => ({
             id: medicine.id,
             name: medicine.medicine_name,
             category: medicine.category,
@@ -346,6 +371,16 @@ onMounted(() => {
                     <input v-model="searchQuery" type="search" placeholder="Search report..."
                         class="w-full rounded-md bg-gray-100 py-2 pl-9 pr-3 text-sm outline-none placeholder:text-gray-500 focus:ring-2 focus:ring-blue-200">
                 </div>
+            </div>
+
+            <div v-if="selectedReport === 'Inventory'" class="mb-4 flex flex-wrap gap-2" aria-label="Inventory status filter">
+                <button v-for="filter in inventoryStatusFilters" :key="filter" type="button"
+                    :aria-pressed="inventoryStatusFilter === filter"
+                    @click="inventoryStatusFilter = filter"
+                    :class="inventoryStatusFilter === filter ? 'bg-blue-700 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'"
+                    class="rounded-md px-4 py-2 text-sm font-medium transition">
+                    {{ filter }}
+                </button>
             </div>
 
             <p v-if="errorMessage" role="alert" class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ errorMessage }}</p>
