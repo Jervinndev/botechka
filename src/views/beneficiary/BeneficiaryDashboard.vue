@@ -331,7 +331,7 @@ onBeforeUnmount(() => {
                     <p v-for="(item, index) in transaction.distribution_items" :key="`${item.medicine_name}-${index}`"
                         class="text-sm font-bold text-gray-900">
                         {{ item.medicine_name }} <span class="text-xs font-normal text-gray-500">
-                            — {{ item.quantity }} {{ item.unit || 'units' }}
+                            — {{ item.quantity }}
                         </span>
                     </p>
                 </div>
@@ -394,8 +394,7 @@ onBeforeUnmount(() => {
                                 </p>
                             </td>
                             <td class="whitespace-nowrap px-4 py-4 text-sm font-medium text-gray-800">
-                                {{transaction.distribution_items.map(item => `${item.quantity} ${item.unit ||
-                                    'units'}`).join(', ')}}
+                                {{ transaction.distribution_items.map((item) => item.quantity).join(', ') }}
                             </td>
                             <td class="whitespace-nowrap px-4 py-4 text-sm font-medium text-gray-800">
                                 ₱{{ getTransactionValue(transaction).toFixed(2) }}

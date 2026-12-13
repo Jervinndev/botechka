@@ -31,7 +31,7 @@ const unreadCount = computed(() => notifications.value.filter((item) => !readIds
 const notifications = computed(() => requests.value.slice(0, 8).map((request) => ({
     id: `beneficiary-request-${request.request_id}`,
     title: request.status === 'pending' ? 'Request pending' : `Request ${request.status}`,
-    description: `${request.medicine_name} · ${request.quantity} ${request.medicine_unit || 'unit(s)'}`,
+    description: `${request.medicine_name} · ${request.quantity}`,
     date: request.reviewed_at || request.created_at,
     status: request.status
 })))

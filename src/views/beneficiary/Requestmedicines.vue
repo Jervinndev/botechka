@@ -228,7 +228,7 @@ onMounted(() => {
                                     <span class="text-[11px] text-gray-400"> {{ item.medicine_dosage }} {{ item.medicine_unit }}</span>
                                 </span>
                             </td>
-                            <td class="py-4 px-6 font-medium text-gray-700">{{ requestQuantity(request) }} units</td>
+                            <td class="py-4 px-6 font-medium text-gray-700">{{ requestQuantity(request) }}</td>
                             <td class="py-4 px-6 text-gray-600">{{ request.purpose || '—' }}</td>
                             <td class="py-4 px-6">
                                 <span :class="statusClass(request.status)"
