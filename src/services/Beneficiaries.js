@@ -1,6 +1,5 @@
 import { supabase } from '../supabase/supabase.js'
-
-const annualBudget = 20000
+import { getBeneficiaryBudgetSettings } from './BeneficiaryBudget.js'
 
 export async function getCurrentYearDispensedTotals(beneficiaryIds = []) {
     const year = Number(new Intl.DateTimeFormat('en-US', {
@@ -55,15 +54,18 @@ export async function getCurrentYearDispensedTotals(beneficiaryIds = []) {
     return { year, totals }
 }
 
-export function withBudgetSummary(beneficiary, usedAmount, year) {
+export function withBudgetSummary(beneficiary, usedAmount, year, limitAmount = 20000, thresholdAmount = 300) {
     const used = Math.max(0, Number(usedAmount) || 0)
+    const limit = Number(limitAmount) || 20000
+    const threshold = Number(thresholdAmount) || 300
     return {
         ...beneficiary,
         budget_year: year,
-        annual_budget_amount: annualBudget,
+        annual_budget_amount: limit,
         budget_used_amount: used,
-        budget_remaining_amount: Math.max(0, annualBudget - used),
-        budget_outstanding_amount: Math.max(0, used - annualBudget)
+        budget_remaining_amount: Math.max(0, limit - used),
+        budget_outstanding_amount: Math.max(0, used - limit),
+        budget_threshold: threshold
     }
 }
 
@@ -89,19 +91,28 @@ export async function getMyBeneficiaryBudgetSummary() {
         linkedBeneficiary.beneficiary_id
     ])
     const used = totals.get(String(linkedBeneficiary.beneficiary_id)) || 0
-    const summary = withBudgetSummary(linkedBeneficiary, used, year)
+    const settings = await getBeneficiaryBudgetSettings()
+    const limit = Number(settings.annual_beneficiary_budget) || 20000
+    const threshold = Number(settings.budget_threshold) || 300
+    const summary = withBudgetSummary(linkedBeneficiary, used, year, limit, threshold)
+    const remaining = summary.budget_remaining_amount
+    const outstanding = summary.budget_outstanding_amount
+    const status = used >= limit + threshold
+        ? 'Not Eligible'
+        : remaining <= 500
+            ? 'Low Budget'
+            : 'Normal'
 
     return {
         year,
-        limit: summary.annual_budget_amount,
+        limit,
+        threshold,
         used: summary.budget_used_amount,
-        remaining: summary.budget_remaining_amount,
-        outstanding: summary.budget_outstanding_amount,
+        remaining,
+        outstanding,
         carryover: 0,
-        status: used >= 20300 ? 'Not Eligible'
-            : used >= 19500 ? 'Low Budget'
-                : 'Normal',
-        dispensable: Math.max(20300 - used, 0)
+        status,
+        dispensable: Math.max(limit + threshold - used, 0)
     }
 }
 
@@ -115,6 +126,7 @@ export async function getBeneficiaries() {
 
         if (error) throw error
         const beneficiaries = data || []
+        const settings = await getBeneficiaryBudgetSettings()
         const { year, totals } = await getCurrentYearDispensedTotals(
             beneficiaries.map((beneficiary) => beneficiary.beneficiary_id)
         )
@@ -123,7 +135,9 @@ export async function getBeneficiaries() {
             data: beneficiaries.map((beneficiary) => withBudgetSummary(
                 beneficiary,
                 totals.get(String(beneficiary.beneficiary_id)) || 0,
-                year
+                year,
+                Number(settings.annual_beneficiary_budget) || 20000,
+                Number(settings.budget_threshold) || 300
             )),
             error: null
         }

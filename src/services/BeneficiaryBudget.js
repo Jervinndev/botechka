@@ -21,12 +21,19 @@ export async function getBeneficiaryBudgetSettings() {
 }
 
 export async function saveBeneficiaryBudgetSettings(settings) {
+    const annualBudget = Number(settings.annual_beneficiary_budget)
+    const threshold = Number(settings.budget_threshold)
+    if (!Number.isFinite(annualBudget) || annualBudget < 0
+        || !Number.isFinite(threshold) || threshold < 0) {
+        throw new Error('Enter valid beneficiary budget amounts.')
+    }
+
     const { data, error } = await supabase
         .from('system_beneficiary_budget_settings')
         .upsert({
             singleton: true,
-            annual_beneficiary_budget: settings.annual_beneficiary_budget,
-            budget_threshold: settings.budget_threshold
+            annual_beneficiary_budget: annualBudget,
+            budget_threshold: threshold
         }, { onConflict: 'singleton' })
         .select('annual_beneficiary_budget, budget_threshold')
         .single()
