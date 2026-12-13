@@ -1,4 +1,5 @@
 import { supabase } from '../supabase/supabase.js'
+import { safeLogAuditActivity } from './AuditTrail.js'
 
 export async function getDistributionPurposes() {
     const { data, error } = await supabase
@@ -7,7 +8,6 @@ export async function getDistributionPurposes() {
         .order('purpose_name', { ascending: true })
 
     if (error) throw new Error(error.message)
-
     return data
 }
 
@@ -22,7 +22,6 @@ export async function addDistributionPurpose({ purposeName, description }) {
         .single()
 
     if (error) throw new Error(error.message)
-
     return data
 }
 
@@ -68,6 +67,13 @@ export async function returnDistributionItems({ transactionId, items }) {
 
     if (error) throw new Error(error.message)
 
+    await safeLogAuditActivity({
+        action: 'medicine return processed',
+        entityType: 'Medicine return',
+        entityId: transactionId,
+        details: { items }
+    })
+
     return data
 }
 
@@ -77,6 +83,13 @@ export async function voidDistributionTransaction(transactionId) {
     })
 
     if (error) throw new Error(error.message)
+
+    await safeLogAuditActivity({
+        action: 'dispensing voided',
+        entityType: 'Distribution',
+        entityId: transactionId,
+        details: {}
+    })
 
     return data
 }
@@ -162,6 +175,13 @@ export async function dispenseDistribution({
     })
 
     if (error) throw new Error(error.message)
+
+    await safeLogAuditActivity({
+        action: 'dispensed',
+        entityType: 'Distribution',
+        entityId: data,
+        details: { beneficiary_id: beneficiaryId, purpose, item_count: items.length }
+    })
 
     return data
 }

@@ -1,4 +1,5 @@
 import { supabase } from '../supabase/supabase.js'
+import { safeLogAuditActivity } from './AuditTrail.js'
 
 export const DEFAULT_BENEFICIARY_BUDGET = {
     annual_beneficiary_budget: 20000,
@@ -39,6 +40,16 @@ export async function saveBeneficiaryBudgetSettings(settings) {
         .single()
 
     if (error) throw new Error(error.message)
+
+    await safeLogAuditActivity({
+        action: 'settings updated',
+        entityType: 'Beneficiary budget',
+        entityId: 'singleton',
+        details: {
+            annual_beneficiary_budget: annualBudget,
+            budget_threshold: threshold
+        }
+    })
 
     return data
 }

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { supabase, supabaseUrl, supabaseKey } from '../supabase/supabase.js'
+import { safeLogAuditActivity } from './AuditTrail.js'
 
 export async function getManagedAccounts() {
     const { data, error } = await supabase
@@ -109,6 +110,12 @@ export async function createManagedAccount(account) {
     if (!savedProfile) throw new Error('The profile record could not be saved.')
 
     await tempSupabase.auth.signOut()
+    await safeLogAuditActivity({
+        action: 'account created',
+        entityType: 'Account',
+        entityId: signUpData.user.id,
+        details: { email: profile.email, role: profile.role, name: `${profile.fname} ${profile.lname}`.trim() }
+    })
     return { userId: signUpData.user.id }
 }
 
@@ -177,5 +184,11 @@ export async function updateManagedAccountRole(userId, role) {
         .single()
 
     if (error) throw new Error(error.message)
+    await safeLogAuditActivity({
+        action: 'role changed',
+        entityType: 'Account',
+        entityId: userId,
+        details: { previous_role: target.role, new_role: role }
+    })
     return data
 }
