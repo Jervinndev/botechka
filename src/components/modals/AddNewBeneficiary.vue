@@ -1,9 +1,9 @@
 
 <script setup>
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
 import { addBeneficiary, updateBeneficiary } from '../../services/Beneficiaries'
-import { getLocalDateString } from '../../utils/dates'
+import { calculateAge, getLocalDateString } from '../../utils/dates'
 
 const props = defineProps({
   IsOpen: Boolean,
@@ -19,6 +19,7 @@ const isSaving = ref(false)
 const errorMessage = ref('')
 
 const form = reactive({})
+const age = computed(() => calculateAge(form.birth_date))
 
 function resetForm() {
   Object.assign(form, {
@@ -70,9 +71,20 @@ watch(
 async function saveBeneficiary() {
   const firstName = (form.first_name || '').trim()
   const lastName = (form.last_name || '').trim()
-
-  if (!firstName || !lastName) {
-    errorMessage.value = 'Ilagay ang first name at last name.'
+  const missingFields = []
+  if (!firstName) missingFields.push('First name')
+  if (!lastName) missingFields.push('Last name')
+  if (!form.beneficiary_type) missingFields.push('Beneficiary type')
+  if (!form.registration_date) missingFields.push('Registration date')
+  if (props.beneficiary && !(form.beneficiary_code || '').trim()) {
+    missingFields.push('Beneficiary code')
+  }
+  if (missingFields.length) {
+    errorMessage.value = `Please complete the required field${missingFields.length > 1 ? 's' : ''}: ${missingFields.join(', ')}.`
+    return
+  }
+  if (form.birth_date && age.value === null) {
+    errorMessage.value = 'Enter a valid birth date that is not in the future.'
     return
   }
 
@@ -81,6 +93,7 @@ async function saveBeneficiary() {
 
   try {
     const payload = {
+      ...(props.beneficiary ? { beneficiary_code: form.beneficiary_code.trim() } : {}),
       beneficiary_type: form.beneficiary_type,
       first_name: firstName,
       middle_name: (form.middle_name || '').trim(),
@@ -132,6 +145,7 @@ async function saveBeneficiary() {
       class="fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-black/40 p-4"
     >
       <form
+            novalidate
         @submit.prevent="saveBeneficiary"
         class="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 font-inter shadow-xl"
       >
@@ -168,7 +182,7 @@ async function saveBeneficiary() {
             <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div class="grid gap-1">
                 <label class="font-inter text-sm font-medium text-[#404040]">
-                  First name <span class="text-red-500">*</span>
+                  First name <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
                 <input
@@ -195,7 +209,7 @@ async function saveBeneficiary() {
 
               <div class="grid gap-1">
                 <label class="font-inter text-sm font-medium text-[#404040]">
-                  Last name <span class="text-red-500">*</span>
+                  Last name <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
                 <input
@@ -226,23 +240,28 @@ async function saveBeneficiary() {
               <div class="grid gap-1">
                 <label class="font-inter text-sm font-medium text-[#404040]">
                   Beneficiary code
+                  <span v-if="props.beneficiary" aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
                 <input
+                  v-model.trim="form.beneficiary_code"
                   type="text"
-                  :value="form.beneficiary_code || '  '"
-                  readonly
-                  class="w-full rounded-lg border border-gray-200 bg-gray-100 p-2 text-slate-600"
+                  :readonly="!props.beneficiary"
+                  :placeholder="props.beneficiary ? '' : 'Generated automatically when saved'"
+                  :required="Boolean(props.beneficiary)"
+                  class="w-full rounded-lg border border-gray-200 p-2 text-slate-600"
+                  :class="props.beneficiary ? 'bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-700' : 'bg-gray-100'"
                 >
               </div>
 
               <div class="grid gap-1">
                 <label class="font-inter text-sm font-medium text-[#404040]">
-                  Beneficiary type
+                  Beneficiary type <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
                 <select
                   v-model="form.beneficiary_type"
+                  required
                   class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
                 >
                   <option>Regular</option>
@@ -290,14 +309,28 @@ async function saveBeneficiary() {
 
               <div class="grid gap-1">
                 <label class="font-inter text-sm font-medium text-[#404040]">
-                  Registration date
+                  Age
+                </label>
+
+                <input
+                  :value="age ?? ''"
+                  type="number"
+                  readonly
+                  placeholder="—"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-100 p-2 text-slate-600"
+                >
+              </div>
+
+              <div class="grid gap-1">
+                <label class="font-inter text-sm font-medium text-[#404040]">
+                  Registration date <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
                 <input
                   v-model="form.registration_date"
                   type="date"
-                  readonly
-                  class="w-full cursor-not-allowed rounded-lg border border-gray-200 bg-gray-100 p-2 text-slate-600"
+                  required
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
                 >
               </div>
             </div>
