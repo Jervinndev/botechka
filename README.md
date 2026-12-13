@@ -4,6 +4,7 @@
 
 Run [`src/schema/botechka_complete.sql`](./src/schema/botechka_complete.sql) in the Supabase SQL Editor, then run [`src/schema/beneficiary_budget.sql`](./src/schema/beneficiary_budget.sql) to migrate annual medicine budgets onto beneficiary records and enable atomic budget enforcement. The scripts expect Supabase's standard `auth` and `storage` schemas.
 Run [`src/schema/botechka_complete.sql`](./src/schema/botechka_complete.sql) in the Supabase SQL Editor. It combines the required schema, access policies, database functions, storage buckets, audit trail, annual beneficiary benefits, and backup/recovery setup in dependency order. Then run [`src/schema/beneficiary_account_sync.sql`](./src/schema/beneficiary_account_sync.sql) to add beneficiary-account linking, profile completion policies, missing-record recovery, and legacy-account backfill. These scripts expect Supabase's standard `auth` and `storage` schemas.
+After the complete schema, run [`src/schema/medicine_disposals.sql`](./src/schema/medicine_disposals.sql) to enable audited batch disposal and enforce batch-level expiration checks during dispensing. Run it before using the updated Inventory module.
 
 The script is safe to rerun for its supported schema changes. Take a database backup before applying it to an existing deployment and review any SQL Editor errors before using the updated application.
 
@@ -26,7 +27,7 @@ Batch Upload accepts `.xlsx` workbooks. Use the first worksheet with these requi
 
 `medicine_name`, `category`, `quantity`, `dosage`, `unit`, `batch_number`, `supplier`, `manufacturing_date`, `expiration_date`
 
-Optional columns are `medicine_id`, `price` (or `price_per_unit`), and `restock_level`. Enter dates as Excel date cells or `YYYY-MM-DD`. Each valid row is saved as a medicine and stock batch; if a later row fails, the error reports how many earlier rows were saved.
+Optional columns are `brand_name`, `medicine_id`, `price` (or `price_per_unit`), and `restock_level`. Enter dates as Excel date cells or `YYYY-MM-DD`. Each valid row is saved as a medicine and stock batch; if a later row fails, the error reports how many earlier rows were saved.
 
 ## Annual beneficiary medicine limit
 
