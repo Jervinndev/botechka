@@ -10,6 +10,25 @@ ALTER TABLE public.medicine_categories
 GRANT UPDATE (archived_at) ON public.medicines TO authenticated;
 GRANT UPDATE (archived_at) ON public.beneficiaries TO authenticated;
 GRANT UPDATE (archived_at) ON public.medicine_categories TO authenticated;
+GRANT DELETE ON public.medicines, public.medicine_categories, public.beneficiaries TO authenticated;
+
+DROP POLICY IF EXISTS "Staff can delete archived medicines" ON public.medicines;
+CREATE POLICY "Staff can delete archived medicines"
+ON public.medicines
+FOR DELETE TO authenticated
+USING (public.is_current_user_staff() AND archived_at IS NOT NULL);
+
+DROP POLICY IF EXISTS "Staff can delete archived categories" ON public.medicine_categories;
+CREATE POLICY "Staff can delete archived categories"
+ON public.medicine_categories
+FOR DELETE TO authenticated
+USING (public.is_current_user_staff() AND archived_at IS NOT NULL);
+
+DROP POLICY IF EXISTS "Staff can permanently delete archived beneficiaries" ON public.beneficiaries;
+CREATE POLICY "Staff can permanently delete archived beneficiaries"
+ON public.beneficiaries
+FOR DELETE TO authenticated
+USING (public.is_current_user_staff() AND archived_at IS NOT NULL);
 
 DROP POLICY IF EXISTS "Staff can view beneficiaries for archive" ON public.beneficiaries;
 CREATE POLICY "Staff can view beneficiaries for archive"
