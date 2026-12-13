@@ -6,7 +6,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const roles = ["beneficiary", "personnel", "admin", "super_admin"];
+const staffRoles = ["personnel", "admin", "super_admin"];
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function respond(status: number, body: Record<string, unknown>) {
@@ -18,7 +18,10 @@ function respond(status: number, body: Record<string, unknown>) {
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+      return new Response("ok", {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
   }
   if (request.method !== "POST") {
     return respond(405, { error: "Use POST to manage accounts." });
@@ -79,24 +82,18 @@ Deno.serve(async (request) => {
 
       if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
           || password.length < 8 || password.length > 72
-          || !firstName || !lastName || !roles.includes(role)) {
+          || !firstName || !lastName || !staffRoles.includes(role)) {
         return respond(400, { error: "Enter valid account details and a password between 8 and 72 characters." });
       }
-      if (callerRole === "admin" && !["personnel", "beneficiary"].includes(role)) {
-        return respond(403, { error: "Admins can create personnel or beneficiary accounts only." });
+      if (callerRole === "admin" && role !== "personnel") {
+        return respond(403, { error: "Admins can create personnel accounts only." });
       }
 
       const { data, error: createError } = await adminClient.auth.admin.createUser({
         email,
         password,
         email_confirm: true,
-        user_metadata: role === "beneficiary" ? {
-          fname: firstName,
-          mname: middleName,
-          lname: lastName,
-          contactnumber: contactNumber,
-          barangay,
-        } : {},
+        user_metadata: {},
       });
       if (createError || !data.user) {
         return respond(400, { error: createError?.message || "The account could not be created." });
@@ -104,7 +101,9 @@ Deno.serve(async (request) => {
 
       const { data: profile, error: roleError } = await adminClient
         .from("profiles")
-        .update({
+        .upsert({
+          id: data.user.id,
+          email,
           fname: firstName,
           mname: middleName,
           lname: lastName,
@@ -112,7 +111,6 @@ Deno.serve(async (request) => {
           barangay,
           role,
         })
-        .eq("id", data.user.id)
         .select("id")
         .maybeSingle();
       if (roleError || !profile) {
@@ -128,14 +126,14 @@ Deno.serve(async (request) => {
     if (body?.action === "update_role") {
       const userId = String(body.userId || "");
       const role = String(body.role || "").toLowerCase();
-      if (!uuidPattern.test(userId) || !roles.includes(role)) {
+      if (!uuidPattern.test(userId) || !staffRoles.includes(role)) {
         return respond(400, { error: "Choose a valid account and role." });
       }
       if (userId === user.id) {
         return respond(400, { error: "You cannot change your own account role." });
       }
-      if (callerRole === "admin" && !["personnel", "beneficiary"].includes(role)) {
-        return respond(403, { error: "Admins can assign personnel or beneficiary roles only." });
+      if (callerRole === "admin" && role !== "personnel") {
+        return respond(403, { error: "Admins can assign personnel roles only." });
       }
 
       const { data: target, error: targetError } = await adminClient
@@ -147,7 +145,9 @@ Deno.serve(async (request) => {
         console.error("Unable to verify the target account:", targetError.message);
         return respond(500, { error: "Unable to verify the selected account." });
       }
-      if (!target || (callerRole === "admin" && target.role !== "personnel")) {
+      if (!target
+          || target.role === "beneficiary"
+          || (callerRole === "admin" && target.role !== "personnel")) {
         return respond(404, { error: "This account is not available for your role to manage." });
       }
 
