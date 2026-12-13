@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { Search, X } from '@lucide/vue'
 import { getMyProfile } from '../../services/Authservices'
 import {
     getAvailableRequestMedicines,
@@ -23,8 +24,11 @@ const submitting = ref(false)
 const errorMessage = ref('')
 const selectedMedicineIds = ref([])
 const quantities = ref({})
+const medicineSearchQuery = ref('')
 const allowance = ref({ limit: 20000, used: 0, remaining: 20000 })
 const beneficiaryType = ref('Senior Citizen')
+const pickupDate = ref('')
+const pickupTime = ref('')
 const purpose = ref('')
 const prescriptionFile = ref(null)
 const prescriptionPreview = ref(null)
@@ -38,6 +42,14 @@ const purposes = [
     'Other'
 ]
 
+const todayDateString = computed(() => {
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+})
+
 const selectedMedicines = computed(() => medicines.value
     .filter((medicine) => selectedMedicineIds.value.includes(medicine.id))
     .map((medicine) => ({
@@ -48,6 +60,18 @@ const requestTotal = computed(() => selectedMedicines.value.reduce(
     (total, medicine) => total + Number(medicine.price || 0) * medicine.requestedQuantity,
     0
 ))
+const filteredMedicines = computed(() => {
+    const query = medicineSearchQuery.value.trim().toLowerCase()
+    if (!query) return medicines.value
+
+    return medicines.value.filter((medicine) => [
+        medicine.medicine_name,
+        medicine.generic_name,
+        medicine.dosage,
+        medicine.category,
+        medicine.medicine_category
+    ].some((value) => String(value ?? '').toLowerCase().includes(query)))
+})
 const dispensableBudget = computed(() => Number(allowance.value.dispensable ?? allowance.value.remaining ?? 0))
 
 watch(() => props.IsOpen, async (isOpen) => {
@@ -55,6 +79,9 @@ watch(() => props.IsOpen, async (isOpen) => {
 
     loading.value = true
     errorMessage.value = ''
+    medicineSearchQuery.value = ''
+    pickupDate.value = ''
+    pickupTime.value = ''
 
     try {
         const [profileResult, medicineData, allowanceData] = await Promise.all([
@@ -144,6 +171,14 @@ async function submitRequest() {
         errorMessage.value = 'This request exceeds your remaining budget and allowable outstanding balance.'
         return
     }
+    if (!pickupDate.value || !pickupTime.value) {
+        errorMessage.value = 'Choose both your preferred pickup date and time.'
+        return
+    }
+    if (pickupDate.value < todayDateString.value) {
+        errorMessage.value = 'Pickup date cannot be in the past.'
+        return
+    }
     if (!prescriptionFile.value) {
         errorMessage.value = 'Upload your prescription before submitting.'
         return
@@ -158,12 +193,16 @@ async function submitRequest() {
             })),
             purpose: purpose.value,
             beneficiaryType: beneficiaryType.value,
+            pickupDate: pickupDate.value,
+            pickupTime: pickupTime.value,
             prescriptionFile: prescriptionFile.value
         })
 
         removeFile()
         selectedMedicineIds.value = []
         quantities.value = {}
+        pickupDate.value = ''
+        pickupTime.value = ''
         purpose.value = ''
         emit('saved')
     } catch (error) {
@@ -203,20 +242,17 @@ async function submitRequest() {
                     <label class="text-xs font-semibold text-gray-700">Full Name <span
                             class="text-red-500">*</span></label>
                     <input :value="[profile?.fname, profile?.mname, profile?.lname].filter(Boolean).join(' ')"
-                        type="text" readonly placeholder="Loading your profile..."
-                        class="w-full bg-gray-50 text-xs text-gray-800 placeholder-gray-400 px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                        type="text" readonly tabindex="-1" placeholder="Loading your profile..."
+                        class="w-full bg-slate-100 text-xs font-medium text-slate-700 placeholder-gray-400 px-4 py-3 rounded-xl border border-slate-200 cursor-default select-none focus:outline-none" />
                 </div>
 
                 <!-- Beneficiary Type -->
                 <div class="grid grid-cols-2 gap-3">
                     <div class="space-y-1.5">
                         <label class="text-xs font-semibold text-gray-700">Beneficiary Type</label>
-                        <select v-model="beneficiaryType"
-                            class="w-full bg-gray-50 text-xs text-gray-800 px-3 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-500">
-                            <option value="Senior Citizen">Senior Citizen</option>
-                            <option value="PWD">PWD</option>
-                            <option value="General">General</option>
-                        </select>
+                        <input :value="beneficiaryType || '—'"
+                            type="text" readonly tabindex="-1"
+                            class="w-full bg-slate-100 text-xs font-medium text-slate-700 px-3 py-3 rounded-xl border border-slate-200 cursor-default select-none focus:outline-none" />
                     </div>
                 </div>
 
@@ -224,8 +260,20 @@ async function submitRequest() {
                 <div class="space-y-1.5">
                     <label class="text-xs font-semibold text-gray-700">Select Medicines <span
                             class="text-red-500">*</span></label>
+                    <div class="relative">
+                        <Search :size="15" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input v-model="medicineSearchQuery" type="search"
+                            placeholder="Search by name, generic name, dosage, or category"
+                            aria-label="Search available medicines"
+                            class="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-16 text-xs text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                        <button v-if="medicineSearchQuery.trim()" type="button"
+                            @click="medicineSearchQuery = ''"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:text-blue-900">
+                            <X :size="13" /> Clear
+                        </button>
+                    </div>
                     <div class="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-3">
-                        <label v-for="medicine in medicines" :key="medicine.id"
+                        <label v-for="medicine in filteredMedicines" :key="medicine.id"
                             class="flex items-center gap-3 rounded-lg bg-white p-2.5 text-xs">
                             <input v-model="selectedMedicineIds" type="checkbox" :value="medicine.id"
                                 :disabled="loading || medicine.quantity <= 0" class="h-4 w-4 accent-blue-700">
@@ -240,6 +288,10 @@ async function submitRequest() {
                                 :aria-label="`Quantity for ${medicine.medicine_name}`"
                                 class="w-20 rounded-lg border border-gray-200 px-2 py-1.5 text-center">
                         </label>
+                        <p v-if="medicines.length && !filteredMedicines.length"
+                            class="py-4 text-center text-xs text-gray-500">
+                            No medicines match your search.
+                        </p>
                     </div>
                     <div class="flex justify-between text-xs text-gray-600">
                         <span>Remaining budget: ₱{{ Number(allowance.remaining).toFixed(2) }}</span>
@@ -247,6 +299,24 @@ async function submitRequest() {
                     </div>
                     <p v-if="!loading && !medicines.length" class="text-[11px] text-gray-500">No medicines are currently
                         available.</p>
+                </div>
+
+                <!-- Preferred Pickup Date and Time -->
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div class="space-y-1.5">
+                        <label for="pickupDateInput" class="text-xs font-semibold text-gray-700">
+                            Pickup Date <span class="text-red-500">*</span>
+                        </label>
+                        <input id="pickupDateInput" v-model="pickupDate" type="date" :min="todayDateString" required
+                            class="w-full bg-gray-50 text-xs text-gray-800 px-3 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="pickupTimeInput" class="text-xs font-semibold text-gray-700">
+                            Pickup Time <span class="text-red-500">*</span>
+                        </label>
+                        <input id="pickupTimeInput" v-model="pickupTime" type="time" required
+                            class="w-full bg-gray-50 text-xs text-gray-800 px-3 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                    </div>
                 </div>
 
                 <!-- Prescription Upload Section -->
@@ -305,7 +375,8 @@ async function submitRequest() {
 
                 <!-- Purpose / Ailment -->
                 <div class="space-y-1.5">
-                    <label class="text-xs font-semibold text-gray-700">Purpose / Ailment</label>
+                    <label class="text-xs font-semibold text-gray-700">Purpose / Ailment  <span
+                            class="text-red-500">* </span></label>
                     <select v-model="purpose" required
                         class="w-full bg-gray-50 text-xs text-gray-800 px-3 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-500">
                         <option value="" disabled>-- Select Purpose --</option>

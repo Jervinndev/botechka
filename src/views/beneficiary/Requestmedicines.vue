@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
+import { Eye, X } from '@lucide/vue'
 import Requestbeneficiarymodal from '../../components/modals/Requestbeneficiarymodal.vue';
 import { cancelMedicineRequest, getMyMedicineRequests } from '../../services/MedicineRequests'
 import BeneficiaryTopActions from '../../components/beneficiary/BeneficiaryTopActions.vue'
@@ -15,6 +16,7 @@ const errorMessage = ref('')
 const searchQuery = ref('')
 const activeStatus = ref('all')
 const cancellingRequestId = ref(null)
+const selectedRequest = ref(null)
 
 const pendingCount = computed(() => requests.value.filter(request => request.status === 'pending').length)
 const approvedCount = computed(() => requests.value.filter(request => request.status === 'approved').length)
@@ -79,8 +81,40 @@ function requestQuantity(request) {
     return requestItems(request).reduce((total, item) => total + Number(item.quantity || 0), 0)
 }
 
+function formatCurrency(value) {
+    return `₱${Number(value || 0).toLocaleString('en-PH', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    })}`
+}
+
+function requestItemSubtotal(item) {
+    return Number(item.unit_price || 0) * Number(item.quantity || 0)
+}
+
+function requestTotalValue(request) {
+    const itemTotal = requestItems(request).reduce(
+        (total, item) => total + requestItemSubtotal(item),
+        0
+    )
+    const dispensedTotal = Number(request.total_value)
+    return request.dispensed_by_name && Number.isFinite(dispensedTotal)
+        ? dispensedTotal
+        : itemTotal
+}
+
 function formatDate(date) {
     return formatDisplayDate(date)
+}
+
+function formatTime(date) {
+    if (!date) return '—'
+    const parsedDate = new Date(date)
+    if (Number.isNaN(parsedDate.getTime())) return '—'
+    return new Intl.DateTimeFormat('en-PH', {
+        hour: 'numeric',
+        minute: '2-digit'
+    }).format(parsedDate)
 }
 
 function statusClass(status) {
@@ -163,7 +197,7 @@ onMounted(() => {
 
         <!-- Search & Filters -->
         <div class="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 mb-4">
-            <div class="relative w-full md:w-96">
+            <div class="relative w-full md:w-150">
                 <svg xmlns="http://www.w3.org/2000/svg"
                     class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none"
                     viewBox="0 0 24 24" stroke="currentColor">
@@ -244,11 +278,17 @@ onMounted(() => {
                                 </p>
                             </td>
                             <td class="py-4 px-6 text-right">
-                                <button v-if="request.status === 'pending'" @click="cancelRequest(request)"
-                                    :disabled="cancellingRequestId === request.request_id"
-                                    class="px-3 py-1.5 bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold rounded-lg transition disabled:opacity-50">
-                                    {{ cancellingRequestId === request.request_id ? 'Cancelling...' : 'Cancel' }}
-                                </button>
+                                <div class="flex justify-end gap-2">
+                                    <button type="button" @click="selectedRequest = request"
+                                        class="rounded-lg border border-gray-300 p-1.5 text-gray-500 transition hover:bg-blue-50">
+                                        <Eye :size="18" />
+                                    </button>
+                                    <button v-if="request.status === 'pending'" type="button" @click="cancelRequest(request)"
+                                        :disabled="cancellingRequestId === request.request_id"
+                                        class="px-3 py-1.5 bg-gray-100 text-gray-600 hover:bg-gray-200 font-semibold rounded-lg transition disabled:opacity-50">
+                                        {{ cancellingRequestId === request.request_id ? 'Cancelling...' : 'Cancel' }}
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                         <tr v-if="loading">
@@ -265,6 +305,83 @@ onMounted(() => {
         </div>
 
     </div>
+
+    <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0"
+        enter-to-class="opacity-100" leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100" leave-to-class="opacity-0">
+        <section v-if="selectedRequest" class="fixed inset-0 z-[190] flex items-center justify-center bg-black/40 p-4"
+            @click.self="selectedRequest = null">
+            <div role="dialog" aria-modal="true" aria-labelledby="request-details-title"
+                class="w-full max-w-xl rounded-2xl bg-white p-5 shadow-xl sm:p-6">
+                <header class="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
+                    <div>
+                        <h2 id="request-details-title" class="text-lg font-bold text-gray-900">Request Details</h2>
+                        <p class="mt-1 text-xs text-gray-500">{{ requestCode(selectedRequest.request_id) }}</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <span :class="statusClass(selectedRequest.status)"
+                            class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize">
+                            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                            {{ selectedRequest.status }}
+                        </span>
+                        <button type="button" aria-label="Close request details" @click="selectedRequest = null"
+                            class="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-800">
+                            <X :size="18" />
+                        </button>
+                    </div>
+                </header>
+
+                <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <p class="text-[11px] font-medium text-gray-500">Request ID</p>
+                        <p class="mt-1 text-sm font-semibold text-gray-900">{{ requestCode(selectedRequest.request_id) }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-medium text-gray-500">Date Requested</p>
+                        <p class="mt-1 text-sm font-semibold text-gray-900">{{ formatDate(selectedRequest.created_at) }}</p>
+                        <p class="mt-0.5 text-xs text-gray-500">{{ formatTime(selectedRequest.created_at) }}</p>
+                    </div>
+                </div>
+
+                <section class="mt-5">
+                    <h3 class="text-sm font-semibold text-gray-900">Medicine &amp; Request Details</h3>
+                    <div class="mt-2 divide-y divide-gray-100 rounded-xl border border-gray-200">
+                        <div v-for="(item, index) in requestItems(selectedRequest)"
+                            :key="item.medicine_id || `${item.medicine_name}-${index}`"
+                            class="flex flex-wrap items-start justify-between gap-3 p-3">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-semibold text-gray-900">{{ item.medicine_name }}</p>
+                                <p class="mt-0.5 text-xs text-gray-500">
+                                    {{ item.medicine_dosage || '—' }} {{ item.medicine_unit || '' }}
+                                </p>
+                            </div>
+                            <div class="text-right text-xs text-gray-600">
+                                <p>Quantity: <span class="font-semibold">{{ item.quantity }}</span></p>
+                                <p class="mt-0.5">Subtotal: <span class="font-semibold">{{ formatCurrency(requestItemSubtotal(item)) }}</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <dl class="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <dt class="text-[11px] font-medium text-gray-500">Purpose</dt>
+                        <dd class="mt-1 text-sm text-gray-900">{{ selectedRequest.purpose || '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] font-medium text-gray-500">Dispensed By</dt>
+                        <dd class="mt-1 text-sm text-gray-900">
+                            {{ selectedRequest.dispensed_by_name || 'Not yet dispensed' }}
+                        </dd>
+                    </div>
+                    <div class="rounded-xl sm:col-span-2">
+                        <dt class="text-[11px] font-medium text-gray-500">Total Value</dt>
+                        <dd class="mt-1 text-lg font-bold text-blue-800">{{ formatCurrency(requestTotalValue(selectedRequest)) }}</dd>
+                    </div>
+                </dl>
+            </div>
+        </section>
+    </Transition>
 
     <Requestbeneficiarymodal :IsOpen="Ismodalopen" :initial-medicine-id="String(route.query.medicineId || '')"
         @close="Ismodalopen = false" @saved="handleRequestSaved" />
