@@ -9,7 +9,7 @@ import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import TablePagination from '../../components/TablePagination.vue'
 import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
-import { formatDisplayDate } from '../../utils/dates.js'
+import { calculateAge, formatDisplayDate } from '../../utils/dates.js'
 
 const isModalOpen = ref(false)
 const isEditModalOpen = ref(false)
@@ -120,16 +120,7 @@ function getFullName(beneficiary) {
 }
 
 function getAge(birthDate) {
-    if (!birthDate) return '—'
-    const today = new Date()
-    const [year, month, day] = birthDate.slice(0, 10).split('-').map(Number)
-    const birth = new Date(year, month - 1, day)
-    if (Number.isNaN(birth.getTime()) || birth > today) return '—'
-    let age = today.getFullYear() - birth.getFullYear()
-    const hasHadBirthday = today.getMonth() > birth.getMonth()
-        || (today.getMonth() === birth.getMonth() && today.getDate() >= birth.getDate())
-    if (!hasHadBirthday) age -= 1
-    return age >= 0 ? age : '—'
+    return calculateAge(birthDate) ?? '—'
 }
 
 function formatDate(date) {
@@ -362,6 +353,10 @@ onUnmounted(() => {
                 <div>
                     <dt class="text-xs text-gray-500">Birth date</dt>
                     <dd class="mt-1 text-sm font-medium">{{ formatDate(selectedBeneficiary.birth_date) }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-gray-500">Age</dt>
+                    <dd class="mt-1 text-sm font-medium">{{ getAge(selectedBeneficiary.birth_date) }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-gray-500">Sex</dt>

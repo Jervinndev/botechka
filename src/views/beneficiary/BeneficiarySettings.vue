@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Moon, Palette, Sun, LaptopMinimal } from '@lucide/vue'
 import { getMyBeneficiary, getMyProfile, saveMyBeneficiaryProfile } from '../../services/Authservices'
 import { useDark } from '../../composable/useDark'
+import { calculateAge } from '../../utils/dates.js'
 
 const profile = ref(null)
 const beneficiary = ref(null)
@@ -35,6 +36,7 @@ const fullName = computed(() => {
         .filter((part) => part?.trim())
         .join(' ') || '—'
 })
+const age = computed(() => calculateAge(form.birth_date))
 
 async function loadProfile() {
     isLoading.value = true
@@ -75,8 +77,24 @@ async function loadProfile() {
 async function saveProfile() {
     errorMessage.value = ''
     successMessage.value = ''
-    if (!form.first_name.trim() || !form.last_name.trim()) {
-        errorMessage.value = 'First name and last name are required.'
+    const requiredFields = [
+        ['first_name', 'First name'],
+        ['last_name', 'Last name'],
+        ['beneficiary_type', 'Beneficiary type'],
+        ['sex', 'Sex'],
+        ['birth_date', 'Birth date'],
+        ['contact_number', 'Contact number'],
+        ['barangay', 'Barangay'],
+    ]
+    const missingFields = requiredFields
+        .filter(([key]) => !String(form[key] || '').trim())
+        .map(([, label]) => label)
+    if (missingFields.length) {
+        errorMessage.value = `Please complete the required field${missingFields.length > 1 ? 's' : ''}: ${missingFields.join(', ')}.`
+        return
+    }
+    if (age.value === null) {
+        errorMessage.value = 'Enter a valid birth date that is not in the future.'
         return
     }
 
@@ -151,20 +169,24 @@ onMounted(loadProfile)
             <p v-if="successMessage" role="status" class="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
                 {{ successMessage }}
             </p>
-            <form v-if="!isLoading && beneficiary" @submit.prevent="saveProfile" class="mt-5 grid gap-4 sm:grid-cols-2">
-                <label class="grid gap-1 text-sm text-slate-600">First name
+            <form v-if="!isLoading && beneficiary" novalidate @submit.prevent="saveProfile" class="mt-5 grid gap-4 sm:grid-cols-2">
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>First name <span aria-hidden="true" class="text-red-500">*</span></span>
                     <input v-model="form.first_name" required
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">
-                </label>
-                <label class="grid gap-1 text-sm text-slate-600">Middle name
+                </label> 
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Middle name</span>
                     <input v-model="form.middle_name"
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600">Last name
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Last name <span aria-hidden="true" class="text-red-500">*</span></span>
                     <input v-model="form.last_name" required
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600">Suffix
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Suffix</span>
                     <select v-model="form.suffix"
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">
                         <option value="">None</option>
@@ -173,15 +195,18 @@ onMounted(loadProfile)
                         <option>III</option>
                     </select>
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600">Beneficiary type
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Beneficiary type <span aria-hidden="true" class="text-red-500">*</span></span>
                     <select v-model="form.beneficiary_type" required
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">
                         <option>Regular</option>
+                        <option>Minor</option>
                         <option>Senior</option>
                         <option>PWD</option>
                     </select>
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600">Sex
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Sex <span aria-hidden="true" class="text-red-500">*</span></span>
                     <select v-model="form.sex" required
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">
                         <option value="">Select sex</option>
@@ -189,29 +214,40 @@ onMounted(loadProfile)
                         <option>Female</option>
                     </select>
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600">Birth date
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Birth date <span aria-hidden="true" class="text-red-500">*</span></span>
                     <input v-model="form.birth_date" type="date" required
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600">Contact number
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Age</span>
+                    <input :value="age ?? ''" type="number" readonly placeholder="—"
+                        class="rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-600">
+                </label>
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Contact number <span aria-hidden="true" class="text-red-500">*</span></span>
                     <input v-model="form.contact_number" type="tel" required
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600">Barangay
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Barangay <span aria-hidden="true" class="text-red-500">*</span></span>
                     <input v-model="form.barangay" required
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600 sm:col-span-2">Address
+                <label class="grid gap-1 text-sm text-slate-600 sm:col-span-2">
+                    <span>Address </span>
                     <textarea v-model="form.address" rows="2" required
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900"></textarea>
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600">Beneficiary code
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Beneficiary code</span>
                     <input :value="beneficiary.beneficiary_code" readonly
-                        class="rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-700">
+                        class="rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-700 cursor-not-allowed">
                 </label>
-                <label class="grid gap-1 text-sm text-slate-600">Registration date
+                <label class="grid gap-1 text-sm text-slate-600">
+                    <span>Registration date</span>
                     <input :value="beneficiary.registration_date || ''" readonly
-                        class="rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-700">
+                        class="rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-700 cursor-not-allowed">
                 </label>
                 <div class="flex justify-end sm:col-span-2">
                     <button type="submit" :disabled="isSaving"

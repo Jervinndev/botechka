@@ -285,7 +285,7 @@ onBeforeUnmount(() => {
 
             <!-- Search Input -->
             <div class="flex items-center gap-2 w-full md:w-auto">
-                <div class="relative w-full md:w-96">
+                <div class="relative w-full md:w-[800px]">
                     <svg xmlns="http://www.w3.org/2000/svg"
                         class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none"
                         viewBox="0 0 24 24" stroke="currentColor">
