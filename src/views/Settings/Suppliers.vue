@@ -39,6 +39,7 @@ const filteredSuppliers = computed(() => {
         supplier.supplier_type
     ].some((value) => String(value || '').toLowerCase().includes(query)))
 })
+
 async function loadSuppliers() {
     isLoading.value = true
     errorMessage.value = ''
@@ -51,6 +52,10 @@ async function loadSuppliers() {
         isLoading.value = false
     }
 }
+
+onMounted(() => {
+    loadSuppliers()
+})
 
 function openCreateModal() {
     supplierForm.value = createEmptySupplier()
@@ -68,9 +73,17 @@ function openEditModal(supplier) {
 
 async function submitSupplier() {
     if (isSaving.value) return
-    isSaving.value = true
     errorMessage.value = ''
     successMessage.value = ''
+    const missingFields = []
+    if (!supplierForm.value.company_name.trim()) missingFields.push('Company name')
+    if (!supplierForm.value.supplier_type) missingFields.push('Type')
+    if (missingFields.length) {
+        errorMessage.value = `Please complete the required field${missingFields.length > 1 ? 's' : ''}: ${missingFields.join(', ')}.`
+        return
+    }
+
+    isSaving.value = true
     try {
         const savedSupplier = await saveSupplier(supplierForm.value)
         suppliers.value = [
@@ -104,7 +117,7 @@ async function handleArchive(supplier) {
     <div class="h-fit font-sans text-slate-900">
         <header class="mb-4">
             <h1 class="text-lg font-bold">Supplier</h1>
-            <p class="text-sm text-slate-500">Manage your medicine resources</p>
+            <p class="text-sm text-slate-500">Edit your supplier information</p>
         </header>
 
         <section class="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-white p-2">
@@ -184,7 +197,7 @@ async function handleArchive(supplier) {
         </section>
 
         <div v-if="isModalOpen" class="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
-            <form @submit.prevent="submitSupplier" class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+            <form novalidate @submit.prevent="submitSupplier" class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                 <div class="mb-5 flex items-start justify-between">
                     <div>
                         <h2 class="text-lg font-bold">{{ supplierForm.id ? 'Edit Supplier' : 'Add Supplier' }}</h2>
@@ -194,16 +207,19 @@ async function handleArchive(supplier) {
                 </div>
                 <p v-if="errorMessage" role="alert" class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ errorMessage }}</p>
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <label class="text-sm font-medium">Company name *
+                    <label class="text-sm font-medium">Company name <span aria-hidden="true" class="text-red-500">*</span>
                         <input v-model.trim="supplierForm.company_name" required class="mt-1 w-full rounded-lg border border-slate-200 p-2.5">
                     </label>
-                    <label class="text-sm font-medium">Supplier ID *
-                        <input v-model.trim="supplierForm.supplier_code" required class="mt-1 w-full rounded-lg border border-slate-200 p-2.5">
-                    </label>
-                    <label class="text-sm font-medium">Contact person
+                    <div class="text-sm font-medium">
+                        <p>Supplier Number</p>
+                        <p class="mt-1 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-sm font-normal text-slate-500">
+                            {{ supplierForm.supplier_code || 'SUP-001' }}
+                        </p>
+                    </div>
+                    <label class="text-sm font-medium">Contact person <span aria-hidden="true" class="text-red-500">*</span>
                         <input v-model.trim="supplierForm.contact_person" class="mt-1 w-full rounded-lg border border-slate-200 p-2.5">
                     </label>
-                    <label class="text-sm font-medium">Contact number
+                    <label class="text-sm font-medium">Contact number <span aria-hidden="true" class="text-red-500">*</span>
                         <input v-model.trim="supplierForm.contact_number" type="tel" class="mt-1 w-full rounded-lg border border-slate-200 p-2.5">
                     </label>
                     <label class="text-sm font-medium">Email
@@ -212,8 +228,8 @@ async function handleArchive(supplier) {
                     <label class="text-sm font-medium">Location
                         <input v-model.trim="supplierForm.location" class="mt-1 w-full rounded-lg border border-slate-200 p-2.5">
                     </label>
-                    <label class="text-sm font-medium">Type
-                        <select v-model="supplierForm.supplier_type" class="mt-1 w-full rounded-lg border border-slate-200 p-2.5">
+                    <label class="text-sm font-medium">Type <span aria-hidden="true" class="text-red-500">*</span>
+                        <select v-model="supplierForm.supplier_type" required class="mt-1 w-full rounded-lg border border-slate-200 p-2.5">
                             <option>Private</option>
                             <option>Government</option>
                         </select>
