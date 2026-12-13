@@ -16,7 +16,7 @@ const notifications = computed(() => requests.value.map((request) => ({
     id: `beneficiary-request-${request.request_id}`,
     title: request.status === 'pending' ? 'Request pending' : `Request ${request.status.replaceAll('_', ' ')}`,
     description: (request.items || []).map((item) =>
-        `${item.medicine_name} × ${item.quantity} ${item.medicine_unit || 'unit(s)'}`).join(', '),
+        `${item.medicine_name} × ${item.quantity}`).join(', '),
     date: request.reviewed_at || request.created_at,
     status: request.status,
     reason: request.rejection_reason,

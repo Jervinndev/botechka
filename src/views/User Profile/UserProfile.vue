@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
     Activity,
     Bell,
@@ -16,10 +16,15 @@ import {
     Phone,
     ShieldCheck
 } from '@lucide/vue'
-import { changeMyPassword, getMyProfile } from '../services/Authservices'
-import { getMyActivityLog } from '../services/AuditTrail'
-import { formatDisplayDate } from '../utils/dates.js'
-import { supabase } from '../supabase/supabase.js'
+import {
+    changeMyPassword,
+    getMyProfile,
+    removeMyProfileAvatar,
+    updateMyProfile,
+    uploadMyProfileAvatar
+} from '../../services/Authservices.js'
+import { getMyActivityLog } from '../../services/AuditTrail.js'
+import { formatDisplayDate } from '../../utils/dates.js'
 
 const profile = ref(null)
 const activities = ref([])
@@ -30,6 +35,13 @@ const activityError = ref('')
 const saveError = ref('')
 const saveSuccess = ref('')
 const validationError = ref('')
+const avatarInput = ref(null)
+const avatarPreviewUrl = ref('')
+const avatarPreviewFailed = ref(false)
+const profileAvatarFailed = ref(false)
+const isUpdatingAvatar = ref(false)
+const avatarError = ref('')
+const avatarSuccess = ref('')
 const isPasswordModalOpen = ref(false)
 const isChangingPassword = ref(false)
 const currentPassword = ref('')
@@ -131,6 +143,62 @@ function setFormValues(data) {
     }
 }
 
+function clearAvatarPreview() {
+    if (avatarPreviewUrl.value) URL.revokeObjectURL(avatarPreviewUrl.value)
+    avatarPreviewUrl.value = ''
+}
+
+function openAvatarPicker() {
+    avatarInput.value?.click()
+}
+
+async function handleAvatarSelection(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    clearAvatarPreview()
+    avatarPreviewFailed.value = false
+    avatarError.value = ''
+    avatarSuccess.value = ''
+    avatarPreviewUrl.value = URL.createObjectURL(file)
+    isUpdatingAvatar.value = true
+
+    try {
+        const result = await uploadMyProfileAvatar(file)
+        if (!result.success) throw new Error(result.error || 'Unable to upload your profile photo.')
+
+        profile.value = result.data
+        profileAvatarFailed.value = false
+        avatarSuccess.value = result.warning || 'Your profile photo has been updated.'
+    } catch (error) {
+        avatarError.value = error instanceof Error ? error.message : 'Unable to upload your profile photo.'
+    } finally {
+        clearAvatarPreview()
+        isUpdatingAvatar.value = false
+    }
+}
+
+async function removeProfilePhoto() {
+    avatarError.value = ''
+    avatarSuccess.value = ''
+    isUpdatingAvatar.value = true
+
+    try {
+        const result = await removeMyProfileAvatar()
+        if (!result.success) throw new Error(result.error || 'Unable to remove your profile photo.')
+
+        profile.value = result.data
+        profileAvatarFailed.value = false
+        avatarPreviewFailed.value = false
+        avatarSuccess.value = result.warning || 'Your profile photo has been removed.'
+    } catch (error) {
+        avatarError.value = error instanceof Error ? error.message : 'Unable to remove your profile photo.'
+    } finally {
+        isUpdatingAvatar.value = false
+    }
+}
+
 function formatActivityDate(value) {
     const date = new Date(value)
     if (Number.isNaN(date.getTime())) return formatDisplayDate(value)
@@ -199,26 +267,17 @@ async function saveProfile() {
 
     isSaving.value = true
     try {
-        const { data, error } = await supabase
-            .from('profiles')
-            .update({
+        const result = await updateMyProfile({
                 fname: form.value.fname.trim(),
                 mname: form.value.mname.trim(),
                 lname: form.value.lname.trim(),
                 contactnumber: phone,
                 barangay: form.value.barangay.trim()
             })
-            .eq('id', profile.value.id)
-            .select('id, fname, mname, lname, contactnumber, barangay, email, role, created_at')
-            .single()
+        if (!result.success) throw new Error(result.error || 'Unable to update your profile.')
 
-        if (error) throw error
-
-        const refreshedProfile = await getMyProfile()
-        if (!refreshedProfile.success) throw new Error(refreshedProfile.error)
-
-        profile.value = data
-        setFormValues(data)
+        profile.value = result.data
+        setFormValues(result.data)
         saveSuccess.value = 'Your profile has been updated.'
     } catch (error) {
         saveError.value = error instanceof Error ? error.message : 'Unable to update your profile.'
@@ -299,6 +358,7 @@ async function updatePassword() {
 }
 
 onMounted(loadData)
+onUnmounted(clearAvatarPreview)
 </script>
 
 <template>
@@ -332,8 +392,11 @@ onMounted(loadData)
                 <div class="space-y-4">
                     <section class="overflow-hidden rounded-2xl bg-gradient-to-br from-blue-700 via-blue-700 to-indigo-800 p-5 text-white">
                         <div class="flex flex-col items-center text-center">
-                            <div class="flex h-20 w-20 items-center justify-center rounded-full border-4 border-white/25 bg-white/15 text-2xl font-bold">
-                                {{ initials }}
+                            <div class="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-white/25 bg-white/15 text-2xl font-bold">
+                                <img v-if="profile.avatar_url && !profileAvatarFailed" :src="profile.avatar_url"
+                                    alt="Profile photo" class="h-full w-full object-cover"
+                                    @error="profileAvatarFailed = true" />
+                                <span v-else>{{ initials }}</span>
                             </div>
                             <h2 class="mt-4 text-lg font-bold">{{ fullName || 'Your profile' }}</h2>
                             <span class="mt-2 inline-flex items-center rounded-full border border-white/20 bg-white/15 px-3 py-1 text-xs font-semibold capitalize">
@@ -406,15 +469,36 @@ onMounted(loadData)
                         <h2 class="text-lg font-semibold text-slate-900">Personal information</h2>
                         <p class="mt-1 text-sm text-slate-500">Update the details saved to your account profile.</p>
                     </div>
-                    <div class="my-4 flex items-center gap-4 rounded-xl bg-slate-50 p-4">
-                        <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-700">
-                            {{ initials }}
+                    <div class="my-4 flex flex-wrap items-center gap-4 rounded-xl bg-slate-50 p-4">
+                        <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 font-semibold text-blue-700">
+                            <img v-if="(avatarPreviewUrl || profile.avatar_url) && !avatarPreviewFailed"
+                                :src="avatarPreviewUrl || profile.avatar_url" alt="Profile photo preview"
+                                class="h-full w-full object-cover" @error="avatarPreviewFailed = true" />
+                            <span v-else>{{ initials }}</span>
                         </div>
-                        <div>
+                        <div class="min-w-0 flex-1">
                             <p class="text-sm font-semibold text-slate-800">Profile photo</p>
                             <p class="mt-1 text-xs leading-relaxed text-slate-500">
-                                Profile photos aren't supported by the current profile data.
+                                JPG, PNG, or WebP. Maximum file size: 5 MB.
                             </p>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <button type="button" :disabled="isUpdatingAvatar || isSaving"
+                                    @click="openAvatarPicker"
+                                    class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-blue-200 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+                                    {{ isUpdatingAvatar ? 'Uploading...' : profile.avatar_url ? 'Change photo' : 'Upload photo' }}
+                                </button>
+                                <button v-if="profile.avatar_url" type="button"
+                                    :disabled="isUpdatingAvatar || isSaving" @click="removeProfilePhoto"
+                                    class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-red-200 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50">
+                                    Remove
+                                </button>
+                            </div>
+                            <input ref="avatarInput" type="file" accept="image/*" class="hidden"
+                                aria-label="Choose a profile photo" @change="handleAvatarSelection" />
+                            <p v-if="avatarError" role="alert"
+                                class="mt-2 text-xs font-medium text-red-700">{{ avatarError }}</p>
+                            <p v-if="avatarSuccess" role="status"
+                                class="mt-2 text-xs font-medium text-emerald-700">{{ avatarSuccess }}</p>
                         </div>
                     </div>
 
@@ -469,11 +553,11 @@ onMounted(loadData)
                             {{ saveSuccess }}
                         </p>
                         <div class="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
-                            <button type="button" :disabled="isSaving" @click="cancelChanges"
+                            <button type="button" :disabled="isSaving || isUpdatingAvatar" @click="cancelChanges"
                                 class="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50">
                                 Cancel
                             </button>
-                            <button type="submit" :disabled="isSaving"
+                            <button type="submit" :disabled="isSaving || isUpdatingAvatar"
                                 class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
                                 {{ isSaving ? 'Saving...' : 'Save changes' }}
                             </button>
@@ -620,7 +704,7 @@ onMounted(loadData)
         </template>
 
         <div v-if="isPasswordModalOpen"
-            class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+            class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4"
             @click.self="closePasswordModal" @keydown.esc="closePasswordModal">
             <section role="dialog" aria-modal="true" aria-labelledby="change-password-title"
                 aria-describedby="change-password-description"
@@ -635,7 +719,7 @@ onMounted(loadData)
                         </div>
                         <button type="button" aria-label="Close change password dialog"
                             :disabled="isChangingPassword" @click="closePasswordModal"
-                            class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50">
+                            class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-0">
                             <span aria-hidden="true" class="text-xl leading-none">&times;</span>
                         </button>
                     </div>
@@ -647,7 +731,7 @@ onMounted(loadData)
                         <span class="relative block">
                             <input v-model="currentPassword" :type="showCurrentPassword ? 'text' : 'password'"
                                 autocomplete="current-password" required :disabled="isChangingPassword"
-                                class="w-full px-3.5 py-2.5 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                                class="w-full px-3.5 py-2.5 pr-12 text-sm outline-none transition focus:border-blue-500 " />
                             <button type="button"
                                 :disabled="isChangingPassword"
                                 :aria-label="showCurrentPassword ? 'Hide current password' : 'Show current password'"
@@ -664,7 +748,7 @@ onMounted(loadData)
                         <span class="relative block">
                             <input v-model="newPassword" :type="showNewPassword ? 'text' : 'password'"
                                 autocomplete="new-password" required :disabled="isChangingPassword"
-                                class="w-full px-3.5 py-2.5 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                                class="w-full px-3.5 py-2.5 pr-12 text-sm outline-none transition focus:border-blue-500" />
                             <button type="button"
                                 :disabled="isChangingPassword"
                                 :aria-label="showNewPassword ? 'Hide new password' : 'Show new password'"
@@ -691,7 +775,7 @@ onMounted(loadData)
                         <span class="relative block">
                             <input v-model="confirmNewPassword" :type="showConfirmPassword ? 'text' : 'password'"
                                 autocomplete="new-password" required :disabled="isChangingPassword"
-                                class="w-full px-3.5 py-2.5 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                                class="w-full px-3.5 py-2.5 pr-12 text-sm outline-none transition focus:border-blue-500 " />
                             <button type="button"
                                 :disabled="isChangingPassword"
                                 :aria-label="showConfirmPassword ? 'Hide confirmation password' : 'Show confirmation password'"

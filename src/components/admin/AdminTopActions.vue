@@ -1,14 +1,19 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Bell, Check, ChevronDown, LogOut, Settings, X } from '@lucide/vue'
 import { useRouter } from 'vue-router'
-import { getMyProfile, signOutUser } from '../../services/Authservices'
+import {
+    getMyProfile,
+    MY_PROFILE_UPDATED_EVENT,
+    signOutUser
+} from '../../services/Authservices'
 import { supabase } from '../../supabase/supabase'
 import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dates.js'
 import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '../../utils/expiryAlerts.js'
 
 const router = useRouter()
 const profile = ref(null)
+const avatarLoadFailed = ref(false)
 const activePanel = ref('')
 const notifications = ref([])
 const unreadIds = ref([])
@@ -37,6 +42,9 @@ const initials = computed(() => displayName.value
     .slice(0, 2)
     .map((part) => part[0].toUpperCase())
     .join(''))
+watch(() => profile.value?.avatar_url, () => {
+    avatarLoadFailed.value = false
+})
 const settingsRoute = computed(() => profile.value?.role?.toLowerCase() === 'super_admin'
     ? { name: 'settings-account-management' }
     : { name: 'settings-appearance' })
@@ -184,9 +192,18 @@ function handleConfigurationUpdated() {
     if (activePanel.value === 'notifications') loadNotifications()
 }
 
+function handleProfileUpdated(event) {
+    const updatedProfile = event.detail
+    if (!updatedProfile?.id || (profile.value?.id && profile.value.id !== updatedProfile.id)) return
+
+    profile.value = { ...profile.value, ...updatedProfile }
+    profileError.value = ''
+}
+
 onMounted(async () => {
     readPreferences()
     window.addEventListener('botechka:configuration-updated', handleConfigurationUpdated)
+    window.addEventListener(MY_PROFILE_UPDATED_EVENT, handleProfileUpdated)
     const result = await getMyProfile()
     if (!result.success) {
         console.error('Unable to load admin profile:', result.error)
@@ -198,6 +215,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
     window.removeEventListener('botechka:configuration-updated', handleConfigurationUpdated)
+    window.removeEventListener(MY_PROFILE_UPDATED_EVENT, handleProfileUpdated)
 })
 </script>
 
@@ -215,7 +233,10 @@ onUnmounted(() => {
         <button type="button" @click="toggleProfile" aria-label="Open profile menu"
             :aria-expanded="activePanel === 'profile'"
             class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white ring-2 ring-blue-100 transition hover:ring-blue-300">
-            {{ initials }}
+            <img v-if="profile?.avatar_url && !avatarLoadFailed" :src="profile.avatar_url"
+                alt="Profile photo" class="h-full w-full rounded-full object-cover"
+                @error="avatarLoadFailed = true" />
+            <span v-else>{{ initials }}</span>
         </button>
 
         <div v-if="activePanel === 'notifications'"
@@ -271,8 +292,12 @@ onUnmounted(() => {
             role="menu" aria-label="Profile menu">
             <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
                 <span
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-700 text-sm font-bold text-white">{{
-                        initials }}</span>
+                    class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-700 text-sm font-bold text-white">
+                    <img v-if="profile?.avatar_url && !avatarLoadFailed" :src="profile.avatar_url"
+                        alt="Profile photo" class="h-full w-full rounded-full object-cover"
+                        @error="avatarLoadFailed = true" />
+                    <span v-else>{{ initials }}</span>
+                </span>
                 <span class="min-w-0">
                     <span class="block truncate text-sm font-semibold text-slate-800">{{ displayName }}</span>
                     <span class="block truncate text-xs text-slate-500">{{ profile?.email }}</span>

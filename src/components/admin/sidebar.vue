@@ -18,9 +18,13 @@ import {
     WalletCards
 } from '@lucide/vue'
 
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import sidebarLogo from '../../assets/BotikaBLUE-CcOSGtx9.png'
-import { getCachedMyProfile, getMyProfile } from '../../services/Authservices.js'
+import {
+    getCachedMyProfile,
+    getMyProfile,
+    MY_PROFILE_UPDATED_EVENT
+} from '../../services/Authservices.js'
 import Logoutmodal from '../modals/logoutmodal.vue'
 
 const props = defineProps({
@@ -35,6 +39,7 @@ const infos = ref(cachedProfile ? { email: cachedProfile.email ?? '' } : null)
 const profile = ref(cachedProfile)
 const isLoadingProfile = ref(!cachedProfile)
 const profileError = ref(false)
+const avatarLoadFailed = ref(false)
 
 const isCollapsed = ref(typeof localStorage !== 'undefined' && localStorage.getItem('sidebar_collapsed') === 'true')
 
@@ -199,6 +204,13 @@ const displayName = computed(() => {
         .filter(name => name?.trim()).join(' ')
 })
 
+const profileInitials = computed(() => {
+    const names = displayName.value.split(/\s+/).filter(Boolean)
+    return names.length
+        ? names.slice(0, 2).map((name) => name[0]).join('').toUpperCase()
+        : 'U'
+})
+
 const displayRole = computed(() => {
     const labels = {
         beneficiary: 'Beneficiary',
@@ -237,7 +249,8 @@ async function loadProfile() {
             contactnumber: userProfile.contactnumber ?? '',
             barangay: userProfile.barangay ?? '',
             email: userProfile.email ?? '',
-            role: userRole
+            role: userRole,
+            avatar_url: userProfile.avatar_url ?? null
         }
 
         infos.value = {
@@ -250,6 +263,19 @@ async function loadProfile() {
         isLoadingProfile.value = false
     }
 }
+
+function handleProfileUpdated(event) {
+    const updatedProfile = event.detail
+    if (!updatedProfile?.id || (profile.value?.id && profile.value.id !== updatedProfile.id)) return
+
+    profile.value = { ...profile.value, ...updatedProfile }
+    infos.value = { email: updatedProfile.email ?? infos.value?.email ?? '' }
+    profileError.value = false
+}
+
+watch(() => profile.value?.avatar_url, () => {
+    avatarLoadFailed.value = false
+})
 
 function toggle() {
     isCollapsed.value = !isCollapsed.value
@@ -267,6 +293,7 @@ function handleDesktopViewportChange(event) {
 }
 
 onMounted(() => {
+    window.addEventListener(MY_PROFILE_UPDATED_EVENT, handleProfileUpdated)
     if (!cachedProfile) {
         loadProfile()
     }
@@ -279,6 +306,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+    window.removeEventListener(MY_PROFILE_UPDATED_EVENT, handleProfileUpdated)
     desktopMediaQuery?.removeEventListener('change', handleDesktopViewportChange)
 })
 </script>
@@ -408,20 +436,29 @@ onUnmounted(() => {
                 <!-- Bottom: profile, settings and logout -->
                 <div class="2xl:mt-0 mt-4 2xl:p-4 p-0">
                     <div v-if="isExpanded && profile && !profileError"
-                        class="flex flex-col gap-1 break-words font-poppins">
-                        <h2 class="text-sm font-semibold text-gray-800">
-                            {{ displayName || 'User' }}
-                        </h2>
-
-                        <p class="text-sm text-[#808080]">
-                            {{ displayEmail }}
-                        </p>
-
+                        class="flex items-center gap-3 break-words font-poppins">
                         <div
-                            class="mt-1 flex w-fit items-center justify-center rounded-3xl bg-blue-700 px-3 py-1 text-white">
-                            <p class="text-xs capitalize">
-                                {{ displayRole }}
+                            class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-sm font-semibold text-blue-700">
+                            <img v-if="profile.avatar_url && !avatarLoadFailed" :src="profile.avatar_url"
+                                alt="Profile photo" class="h-full w-full object-cover"
+                                @error="avatarLoadFailed = true" />
+                            <span v-else>{{ profileInitials }}</span>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="truncate text-sm font-semibold text-gray-800">
+                                {{ displayName || 'User' }}
+                            </h2>
+
+                            <p class="truncate text-sm text-[#808080]">
+                                {{ displayEmail }}
                             </p>
+
+                            <div
+                                class="mt-1 flex w-fit items-center justify-center rounded-3xl bg-blue-700 px-3 py-1 text-white">
+                                <p class="text-xs capitalize">
+                                    {{ displayRole }}
+                                </p>
+                            </div>
                         </div>
                     </div>
 

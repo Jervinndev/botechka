@@ -40,7 +40,7 @@ import SuperAdminLayout from '../components/layout/superadmin.vue'
 import Notificationbene from '../views/beneficiary/Notificationbene.vue'
 import Requestmedicines from '../views/beneficiary/Requestmedicines.vue'
 import BeneficiarySettings from '../views/beneficiary/BeneficiarySettings.vue'
-import UserProfile from '../views/UserProfile.vue'
+import UserProfile from '../views/User Profile/UserProfile.vue'
 
 // eto mga routes naman to tanginanyo
 const router = createRouter({
@@ -324,4 +324,4 @@ router.beforeEach(async (to, from) => {
     return true
 })
 
-export default router   
+export default router
