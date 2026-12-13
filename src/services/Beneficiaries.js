@@ -14,18 +14,41 @@ export async function getCurrentYearDispensedTotals(beneficiaryIds = []) {
 
     const { data, error } = await supabase
         .from('distribution_transactions')
-        .select('beneficiary_id, user_id, total_value, distribution_date, created_at, voided_at, returned_at')
+        .select(`
+            beneficiary_id,
+            total_value,
+            distribution_date,
+            voided_at,
+            distribution_items(
+                quantity,
+                unit_price,
+                distribution_returns(beneficiary_credit)
+            )
+        `)
         .gte('distribution_date', `${year}-01-01T00:00:00+08:00`)
         .lt('distribution_date', `${year + 1}-01-01T00:00:00+08:00`)
         .is('voided_at', null)
-        .is('returned_at', null)
         .in('beneficiary_id', ids)
 
     if (error) throw new Error(error.message)
 
     for (const transaction of data || []) {
         const beneficiaryId = String(transaction.beneficiary_id)
-        const total = Number(transaction.total_value) || 0
+        const items = transaction.distribution_items || []
+        let total = 0
+
+        if (items.length) {
+            for (const item of items) {
+                const originalValue = (Number(item.unit_price) || 0)
+                    * (Number(item.quantity) || 0)
+                const returnedValue = (item.distribution_returns || [])
+                    .reduce((sum, itemReturn) =>
+                        sum + (Number(itemReturn.beneficiary_credit) || 0), 0)
+                total += Math.max(0, originalValue - returnedValue)
+            }
+        } else {
+            total = Number(transaction.total_value) || 0
+        }
         totals.set(beneficiaryId, (totals.get(beneficiaryId) || 0) + total)
     }
 
@@ -41,6 +64,44 @@ export function withBudgetSummary(beneficiary, usedAmount, year) {
         budget_used_amount: used,
         budget_remaining_amount: Math.max(0, annualBudget - used),
         budget_outstanding_amount: Math.max(0, used - annualBudget)
+    }
+}
+
+export async function getMyBeneficiaryBudgetSummary() {
+    const { data: { user }, error: authError } =
+        await supabase.auth.getUser()
+    if (authError) throw new Error(authError.message)
+    if (!user) throw new Error('You must be signed in to view your budget.')
+
+    const { data: linkedBeneficiary, error: beneficiaryError } = await supabase
+        .from('beneficiaries')
+        .select('beneficiary_id, eligibility, profile_id')
+        .eq('profile_id', user.id)
+        .is('archived_at', null)
+        .maybeSingle()
+
+    if (beneficiaryError) throw new Error(beneficiaryError.message)
+    if (!linkedBeneficiary) {
+        throw new Error('Your account is not linked to an active beneficiary record.')
+    }
+
+    const { year, totals } = await getCurrentYearDispensedTotals([
+        linkedBeneficiary.beneficiary_id
+    ])
+    const used = totals.get(String(linkedBeneficiary.beneficiary_id)) || 0
+    const summary = withBudgetSummary(linkedBeneficiary, used, year)
+
+    return {
+        year,
+        limit: summary.annual_budget_amount,
+        used: summary.budget_used_amount,
+        remaining: summary.budget_remaining_amount,
+        outstanding: summary.budget_outstanding_amount,
+        carryover: 0,
+        status: used >= 20300 ? 'Not Eligible'
+            : used >= 19500 ? 'Low Budget'
+                : 'Normal',
+        dispensable: Math.max(20300 - used, 0)
     }
 }
 

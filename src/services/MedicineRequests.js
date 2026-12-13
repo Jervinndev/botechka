@@ -1,5 +1,6 @@
 import { supabase } from '../supabase/supabase.js'
 import { getMedicines } from './Fetches.js'
+import { getMyBeneficiaryBudgetSummary } from './Beneficiaries.js'
 
 const requestFields = `
     request_id,
@@ -62,10 +63,7 @@ export async function getAvailableRequestMedicines() {
 }
 
 export async function getMyAnnualAllowance() {
-    const { data, error } = await supabase.rpc('get_my_annual_benefit')
-    if (error) throw new Error(error.message)
-
-    return data
+    return getMyBeneficiaryBudgetSummary()
 }
 
 export async function getMyMedicineRequests() {

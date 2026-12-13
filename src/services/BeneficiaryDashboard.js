@@ -1,8 +1,7 @@
 
 import { supabase } from '../supabase/supabase.js'
 import {
-    getCurrentYearDispensedTotals,
-    withBudgetSummary
+    getMyBeneficiaryBudgetSummary
 } from './Beneficiaries.js'
 
 export async function getMyBeneficiaryDashboardData() {
@@ -27,10 +26,8 @@ export async function getMyBeneficiaryDashboardData() {
         return { beneficiary: null, history: [] }
     }
 
-    // Get current annual benefit
-    const { year, totals } = await getCurrentYearDispensedTotals([
-        linkedBeneficiary.beneficiary_id
-    ])
+    // Use the same transaction-based budget summary as the Medicine Budget page.
+    const budgetSummary = await getMyBeneficiaryBudgetSummary()
 
     // Get beneficiary information
     const { data: beneficiary, error: beneficiaryError } =
@@ -48,11 +45,14 @@ export async function getMyBeneficiaryDashboardData() {
         throw new Error(beneficiaryError.message)
     }
 
-    const beneficiaryWithBudget = withBudgetSummary(
-        beneficiary,
-        totals.get(String(linkedBeneficiary.beneficiary_id)) || 0,
-        year
-    )
+    const beneficiaryWithBudget = {
+        ...beneficiary,
+        budget_year: budgetSummary.year,
+        annual_budget_amount: budgetSummary.limit,
+        budget_used_amount: budgetSummary.used,
+        budget_remaining_amount: budgetSummary.remaining,
+        budget_outstanding_amount: budgetSummary.outstanding
+    }
 
     // Get dispensing history
     const { data: history, error: historyError } =

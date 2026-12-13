@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { RotateCcw, WalletCards } from '@lucide/vue'
 import BeneficiaryTopActions from '../../components/beneficiary/BeneficiaryTopActions.vue'
 import { getMyAnnualAllowance } from '../../services/MedicineRequests.js'
+import { supabase } from '../../supabase/supabase.js'
 
 const budget = ref(null)
 const isLoading = ref(true)
@@ -12,7 +13,15 @@ const annualBudget = computed(() => Number(budget.value?.limit) || 20000)
 const totalUsed = computed(() => Math.max(0, Number(budget.value?.used) || 0))
 const remainingBudget = computed(() => Math.max(0, annualBudget.value - totalUsed.value))
 const outstandingBalance = computed(() => Math.max(0, totalUsed.value - annualBudget.value))
-const budgetStatus = computed(() => budget.value?.status || 'Normal')
+const budgetUtilization = computed(() => annualBudget.value > 0
+    ? Math.min(100, (totalUsed.value / annualBudget.value) * 100)
+    : 0)
+const budgetStatus = computed(() => {
+    const status = budget.value?.status
+    return ['Normal', 'Low Budget', 'Not Eligible'].includes(status)
+        ? status
+        : 'Normal'
+})
 const isLowBudget = computed(() => budgetStatus.value === 'Low Budget')
 const isNotEligible = computed(() => budgetStatus.value === 'Not Eligible')
 
@@ -38,7 +47,22 @@ async function loadBudget() {
     }
 }
 
-onMounted(loadBudget)
+let budgetChannel = null
+
+onMounted(() => {
+    loadBudget()
+    budgetChannel = supabase
+        .channel('beneficiary-budget-page')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'distribution_transactions' }, loadBudget)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'distribution_returns' }, loadBudget)
+        .subscribe()
+    window.addEventListener('focus', loadBudget)
+})
+
+onBeforeUnmount(() => {
+    window.removeEventListener('focus', loadBudget)
+    if (budgetChannel) void supabase.removeChannel(budgetChannel)
+})
 </script>
 
 <template>
@@ -113,9 +137,18 @@ onMounted(loadBudget)
                     Outstanding balance carried forward:
                     <strong>{{ formatCurrency(budget.carryover) }}</strong>
                 </p>
+                <div class="mt-4">
+                    <div class="mb-2 flex items-center justify-between text-xs font-medium text-gray-500">
+                        <span>Budget Utilization</span>
+                        <span>{{ budgetUtilization.toFixed(1) }}%</span>
+                    </div>
+                    <div class="h-2 overflow-hidden rounded-full bg-gray-100">
+                        <div class="h-full rounded-full bg-blue-600"
+                            :style="{ width: `${budgetUtilization}%` }"></div>
+                    </div>
+                </div>
                 <p class="mt-4 text-xs leading-relaxed text-gray-500">
-                    Medicine values are counted after dispensing. Up to ₱300 may be used beyond the annual allocation;
-                    any outstanding amount is deducted from next year's allocation.
+                    The cost of medicines will be deducted from your annual budget once dispensed. If you use more than your available budget, the excess amount will automatically be deducted from your next year's allocation.
                 </p>
             </section>
         </div>
