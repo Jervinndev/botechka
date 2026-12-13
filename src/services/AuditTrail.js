@@ -39,3 +39,28 @@ export async function getAuditTrail() {
     if (error) throw new Error(error.message)
     return data || []
 }
+
+export async function logAuditActivity({
+    action,
+    entityType = null,
+    entityId = null,
+    details = {}
+}) {
+    if (!action) throw new Error('An audit action is required.')
+
+    const { error } = await supabase.rpc('log_audit_activity', {
+        p_action: action,
+        p_entity_type: entityType,
+        p_entity_id: entityId == null ? null : String(entityId),
+        p_details: details
+    })
+    if (error) throw new Error(error.message)
+}
+
+export async function safeLogAuditActivity(payload) {
+    try {
+        await logAuditActivity(payload)
+    } catch (error) {
+        console.error('Unable to record audit activity:', error)
+    }
+}

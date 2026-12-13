@@ -48,9 +48,6 @@ BEGIN
     IF v_user_id IS NULL THEN
         RAISE EXCEPTION 'Authentication is required to record account activity.';
     END IF;
-    IF p_action NOT IN ('login', 'logout', 'profile updated') THEN
-        RAISE EXCEPTION 'This activity cannot be recorded through the account activity endpoint.';
-    END IF;
 
     SELECT profile.fname, profile.mname, profile.lname, profile.email, profile.role
       INTO v_profile
