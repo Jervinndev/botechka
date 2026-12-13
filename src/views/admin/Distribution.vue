@@ -35,6 +35,7 @@ import { isWithinDateRange } from '../../utils/dateRange.js'
 import { formatDisplayDateTime } from '../../utils/dates.js'
 import { getCachedMyProfile, getMyProfile } from '../../services/Authservices'
 import { formatMedicineSpec } from '../../utils/medicineSpec.js'
+import { getBeneficiaryBudgetSettings } from '../../services/BeneficiaryBudget.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -84,6 +85,7 @@ const transactionToVoid = ref(null)
 const isVoidConfirmOpen = ref(false)
 const isVoiding = ref(false)
 const voidError = ref('')
+const budgetSettings = ref({ annual_beneficiary_budget: 20000, budget_threshold: 300 })
 const totalMedicineQuantity = computed(() => selectedMedicines.value.reduce((total, medicine) => total + medicine.quantity, 0))
 const totalValueReceived = computed(() => selectedMedicines.value.reduce(
     (total, medicine) => total + Math.round((Number(medicine.price) || 0) * 100) * Number(medicine.quantity || 0),
@@ -94,8 +96,10 @@ const selectedBeneficiary = computed(() => beneficiaries.value.find(
 ))
 const selectedBudgetRemaining = computed(() => Number(selectedBeneficiary.value?.budget_remaining_amount || 0))
 const selectedOutstanding = computed(() => Number(selectedBeneficiary.value?.budget_outstanding_amount || 0))
+const selectedBudgetThreshold = computed(() =>
+    Number(budgetSettings.value.budget_threshold) || 0)
 const selectedDispensableBudget = computed(() => selectedBudgetRemaining.value
-    + Math.max(300 - selectedOutstanding.value, 0))
+    + Math.max(selectedBudgetThreshold.value - selectedOutstanding.value, 0))
 const activeRequestItems = computed(() => activeBeneficiaryRequests.value.flatMap((request) =>
     request.items.map((item) => ({
         ...item,
@@ -393,7 +397,14 @@ async function fetchFormOptions() {
     isLoadingOptions.value = true
     optionsError.value = ''
 
-    const results = await Promise.allSettled([fetchBeneficiaries(), fetchPurposes(), fetchDispensableRequests()])
+    const results = await Promise.allSettled([
+        fetchBeneficiaries(),
+        fetchPurposes(),
+        fetchDispensableRequests(),
+        getBeneficiaryBudgetSettings().then((settings) => {
+            budgetSettings.value = settings
+        })
+    ])
     const failedResult = results.find((result) => result.status === 'rejected')
     if (failedResult) {
         console.error('Error fetching distribution form options:', failedResult.reason)
@@ -903,7 +914,8 @@ watch(() => route.query.requestId, (requestId) => {
                             </div>
                             <p v-if="totalValueReceived > selectedDispensableBudget"
                                 class="mt-2 rounded-md bg-red-50 p-2 text-red-700">
-                                This dispensing exceeds the remaining budget and ₱300 outstanding limit.
+                                This dispensing exceeds the remaining budget and
+                                {{ formatCurrency(selectedBudgetThreshold) }} outstanding limit.
                             </p>
                         </div>
                         <div class="flex justify-between items-center py-2 border-t border-gray-100">

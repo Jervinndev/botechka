@@ -13,6 +13,9 @@ const annualBudget = computed(() => Number(budget.value?.limit) || 20000)
 const totalUsed = computed(() => Math.max(0, Number(budget.value?.used) || 0))
 const remainingBudget = computed(() => Math.max(0, annualBudget.value - totalUsed.value))
 const outstandingBalance = computed(() => Math.max(0, totalUsed.value - annualBudget.value))
+const budgetThreshold = computed(() => Number(budget.value?.threshold) >= 0
+    ? Number(budget.value.threshold)
+    : 300)
 const budgetUtilization = computed(() => annualBudget.value > 0
     ? Math.min(100, (totalUsed.value / annualBudget.value) * 100)
     : 0)
@@ -55,6 +58,7 @@ onMounted(() => {
         .channel('beneficiary-budget-page')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'distribution_transactions' }, loadBudget)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'distribution_returns' }, loadBudget)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'system_beneficiary_budget_settings' }, loadBudget)
         .subscribe()
     window.addEventListener('focus', loadBudget)
 })
@@ -148,7 +152,8 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
                 <p class="mt-4 text-xs leading-relaxed text-gray-500">
-                    The cost of medicines will be deducted from your annual budget once dispensed. If you use more than your available budget, the excess amount will automatically be deducted from your next year's allocation.
+                    The cost of medicines is deducted after dispensing. Up to {{ formatCurrency(budgetThreshold) }}
+                    may be used beyond the annual allocation; any excess is carried forward to the next year.
                 </p>
             </section>
         </div>
