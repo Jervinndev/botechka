@@ -1,13 +1,15 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Archive, Search, Building2, Pill, User, RotateCcw, Trash, Layers3 } from '@lucide/vue'
-import { getArchivedRecords, permanentlyDeleteSupplier, setRecordArchived } from '../../services/Archive'
+import { getArchivedRecords, permanentlyDeleteArchivedRecord, setRecordArchived } from '../../services/Archive'
 import { formatDisplayDate } from '../../utils/dates.js'
 
 const records = ref([])
 const searchQuery = ref('')
 const selectedType = ref('All')
 const isLoading = ref(false)
+const isDeleting = ref(false)
+const recordToDelete = ref(null)
 const errorMessage = ref('')
 const successMessage = ref('')
 
@@ -53,19 +55,34 @@ async function restoreRecord(record) {
     }
 }
 
-async function permanentlyDelete(record) {
-    if (record.type !== 'Suppliers') return
-    if (!window.confirm(`Permanently delete ${record.name}? This cannot be undone.`)) return
+function requestPermanentDelete(record) {
+    errorMessage.value = ''
+    successMessage.value = ''
+    recordToDelete.value = record
+}
 
+function cancelPermanentDelete() {
+    if (isDeleting.value) return
+    recordToDelete.value = null
+}
+
+async function permanentlyDelete() {
+    const record = recordToDelete.value
+    if (!record || isDeleting.value) return
+
+    isDeleting.value = true
     errorMessage.value = ''
     successMessage.value = ''
     try {
-        await permanentlyDeleteSupplier(record.id)
+        await permanentlyDeleteArchivedRecord(record.type, record.id)
         successMessage.value = `${record.name} was permanently deleted.`
+        recordToDelete.value = null
         await loadArchive()
     } catch (error) {
-        console.error('Unable to permanently delete supplier:', error)
-        errorMessage.value = error.message || 'Unable to delete this supplier.'
+        console.error('Unable to permanently delete archived record:', error)
+        errorMessage.value = error.message || 'Unable to permanently delete this record.'
+    } finally {
+        isDeleting.value = false
     }
 }
 
@@ -124,7 +141,7 @@ onMounted(loadArchive)
                             class="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold hover:bg-slate-50">
                             <RotateCcw :size="14" /> Restore
                         </button>
-                        <button v-if="record.type === 'Suppliers'" type="button" @click="permanentlyDelete(record)"
+                        <button type="button" @click="requestPermanentDelete(record)"
                             class="flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50">
                             <Trash :size="14" /> Delete permanently
                         </button>
@@ -133,4 +150,32 @@ onMounted(loadArchive)
             </ul>
         </section>
     </div>
+
+    <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0"
+        enter-to-class="opacity-100" leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100" leave-to-class="opacity-0">
+        <section v-if="recordToDelete" class="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4"
+            @click.self="cancelPermanentDelete" @keydown.esc="cancelPermanentDelete">
+            <div role="alertdialog" aria-modal="true" aria-labelledby="archive-delete-title"
+                aria-describedby="archive-delete-description" class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+                <h2 id="archive-delete-title" class="text-lg font-bold text-red-700">Delete Archived Record</h2>
+                <p id="archive-delete-description" class="mt-2 text-sm text-slate-600">
+                    Are you sure you want to permanently delete this archived record? This action cannot be undone.
+                </p>
+                <p class="mt-3 rounded-lg bg-slate-50 p-3 text-sm font-medium text-slate-800">
+                    {{ recordToDelete.name }} · {{ recordToDelete.type }}
+                </p>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" :disabled="isDeleting" @click="cancelPermanentDelete"
+                        class="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50">
+                        Cancel
+                    </button>
+                    <button type="button" :disabled="isDeleting" @click="permanentlyDelete"
+                        class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">
+                        {{ isDeleting ? 'Deleting...' : 'Delete Permanently' }}
+                    </button>
+                </div>
+            </div>
+        </section>
+    </Transition>
 </template>
