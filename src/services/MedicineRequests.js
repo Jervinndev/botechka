@@ -1,4 +1,5 @@
 import { supabase } from '../supabase/supabase.js'
+import { getMedicines } from './Fetches.js'
 
 const requestFields = `
     request_id,
@@ -46,16 +47,18 @@ function withRequestItems(request) {
 }
 
 export async function getAvailableRequestMedicines() {
-    const { data, error } = await supabase
-        .from('medicines')
-        .select('id, medicine_name, category, dosage, unit, quantity, price')
-        .is('archived_at', null)
-        .gt('quantity', 0)
-        .order('medicine_name', { ascending: true })
-
-    if (error) throw new Error(error.message)
-
-    return data || []
+    const medicines = await getMedicines()
+    return medicines
+        .filter((medicine) => Number(medicine.quantity) > 0)
+        .map((medicine) => ({
+            id: medicine.id,
+            medicine_name: medicine.medicine_name,
+            category: medicine.category,
+            dosage: medicine.dosage,
+            unit: medicine.unit,
+            quantity: medicine.quantity,
+            price: medicine.price
+        }))
 }
 
 export async function getMyAnnualAllowance() {

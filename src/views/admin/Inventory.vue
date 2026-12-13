@@ -1,12 +1,13 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Pencil, Eye, Archive, RotateCcw, X, FileSpreadsheet } from '@lucide/vue'
-import { getCategories, getMedicines } from '../../services/Fetches'
+import { Pencil, Eye, Archive, RotateCcw, X, FileSpreadsheet, Trash2 } from '@lucide/vue'
+import { getCategories, getMedicineInventoryBatches } from '../../services/Fetches'
 import AddMedicineModal from '../../components/modals/Addmedicine.vue'
 import Addnewstocks from '../../components/modals/Addnewstocks.vue'
 import InventorySkeleton from '../../Skelitonloader/inventoryskeliton.vue'
 import { setRecordArchived } from '../../services/Archive'
+import { disposeExpiredMedicineBatch } from '../../services/Medicines'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import { isWithinDateRange } from '../../utils/dateRange.js'
 import { addDaysToDate, formatDisplayDate, getLocalDateString } from '../../utils/dates.js'
@@ -24,6 +25,10 @@ const isAddModalOpen = ref(false)
 const IsAddstockOpen = ref(false)
 const isEditModalOpen = ref(false)
 const selectedMedicine = ref(null)
+const batchForDisposal = ref(null)
+const disposalReason = ref('')
+const disposalError = ref('')
+const isDisposing = ref(false)
 const searchQuery = ref('')
 const currentPage = ref(1)
 const pageSize = 10
@@ -68,6 +73,7 @@ async function importMedicines(event) {
 
         const headerAliases = {
             medicinename: 'medicine_name',
+            brandname: 'brand_name',
             medicineid: 'medicine_id',
             category: 'category',
             quantity: 'quantity',
@@ -100,6 +106,7 @@ async function importMedicines(event) {
 
             const payload = {
                 medicine_name: String(row.medicine_name).trim(),
+                brand_name: String(row.brand_name || '').trim() || null,
                 medicine_id: String(row.medicine_id || `MED-${crypto.randomUUID().slice(0, 8).toUpperCase()}`).trim(),
                 category: String(row.category).trim(),
                 quantity: Number(row.quantity),
@@ -141,7 +148,7 @@ async function fetchInventory() {
     isLoading.value = true
     fetchError.value = ''
     try {
-        const data = await getMedicines()
+        const data = await getMedicineInventoryBatches()
         medicines.value = data
     } catch (error) {
         console.error('Error fetching inventory:', error)
@@ -157,7 +164,10 @@ function viewMedicine(medicine) {
 }
 
 function openEditMedicine(medicine) {
-    selectedMedicine.value = medicine
+    selectedMedicine.value = {
+        ...medicine,
+        quantity: medicine.medicine_quantity ?? medicine.quantity
+    }
     isEditModalOpen.value = true
 }
 
@@ -242,7 +252,9 @@ const matchingMedicines = computed(() => {
         const matchesSearch = !query ||
             String(med.category || '').toLowerCase().includes(query) ||
             med.medicine_name?.toLowerCase().includes(query) ||
+            med.brand_name?.toLowerCase().includes(query) ||
             med.medicine_id?.toLowerCase().includes(query) ||
+            med.batch_number?.toLowerCase().includes(query) ||
             med.supplier?.toLowerCase().includes(query)
         const matchesDate = isWithinDateRange(med.created_at, dateRange.value)
         return matchesCategory && matchesSearch && matchesDate
@@ -275,12 +287,62 @@ function isExpiringSoon(medicine) {
 
 function isExpired(medicine) {
     return quantityOf(medicine) > 0 &&
+        !isDisposed(medicine) &&
         /^\d{4}-\d{2}-\d{2}$/.test(medicine.expiration_date || '') &&
         medicine.expiration_date < getLocalDateString()
 }
 
+function isDisposed(medicine) {
+    return String(medicine.status || '').toLowerCase() === 'disposed'
+}
+
+function displayedBatchQuantity(medicine) {
+    return isDisposed(medicine)
+        ? Number(medicine.disposed_quantity) || 0
+        : quantityOf(medicine)
+}
+
+function openDisposeBatch(medicine) {
+    if (!isExpired(medicine) || !medicine.batch_id) return
+    batchForDisposal.value = medicine
+    disposalReason.value = ''
+    disposalError.value = ''
+}
+
+function closeDisposeBatch() {
+    if (isDisposing.value) return
+    batchForDisposal.value = null
+    disposalReason.value = ''
+    disposalError.value = ''
+}
+
+async function confirmDisposeBatch() {
+    const reason = disposalReason.value.trim()
+    if (!reason) {
+        disposalError.value = 'Enter a disposal reason or remarks before confirming.'
+        return
+    }
+    if (!batchForDisposal.value) return
+
+    isDisposing.value = true
+    disposalError.value = ''
+    actionError.value = ''
+    try {
+        await disposeExpiredMedicineBatch(batchForDisposal.value.batch_id, reason)
+        batchForDisposal.value = null
+        disposalReason.value = ''
+        await fetchInventory()
+    } catch (error) {
+        console.error('Unable to dispose expired medicine batch:', error)
+        disposalError.value = error.message || 'Unable to dispose this batch.'
+    } finally {
+        isDisposing.value = false
+    }
+}
+
 function inventoryFilterCount(filter) {
     if (filter === 'expiring') return matchingMedicines.value.filter(isExpiringSoon).length
+    if (filter === 'expired') return matchingMedicines.value.filter(isExpired).length
     if (filter === 'low') return matchingMedicines.value.filter(isLowStock).length
     if (filter === 'out') return matchingMedicines.value.filter(isOutOfStock).length
     return matchingMedicines.value.length
@@ -289,6 +351,7 @@ function inventoryFilterCount(filter) {
 const inventoryFilters = [
     { id: 'all', label: 'All Medicines' },
     { id: 'expiring', label: 'Expiring Soon' },
+    { id: 'expired', label: 'Expired' },
     { id: 'low', label: 'Low Stock' },
     { id: 'out', label: 'Out of Stock' }
 ]
@@ -302,6 +365,7 @@ watch(() => route.query.filter, filter => {
 
 const searchfilter = computed(() => matchingMedicines.value.filter(medicine => {
     if (selectedInventoryFilter.value === 'expiring') return isExpiringSoon(medicine)
+    if (selectedInventoryFilter.value === 'expired') return isExpired(medicine)
     if (selectedInventoryFilter.value === 'low') return isLowStock(medicine)
     if (selectedInventoryFilter.value === 'out') return isOutOfStock(medicine)
     return true
@@ -406,7 +470,7 @@ onUnmounted(() => {
             <p v-if="categoryError" role="alert" class="mt-2 text-sm text-red-600">{{ categoryError }}</p>
             <div
                 class="flex items-center justify-between gap-4 mt-4 p-2 rounded-md bg-white 2xl:w-fit w-full font-inter text-sm">
-                <span>{{ searchfilter.length }} Medicines found</span>
+                <span>{{ searchfilter.length }} Batches found</span>
                 <button type="button" @click="fetchInventory" :disabled="isLoading" aria-label="Reload medicines"
                     title="Reload medicines"
                     class="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition hover:bg-gray-100 disabled:opacity-50">
@@ -434,12 +498,11 @@ onUnmounted(() => {
         <p v-if="actionError" role="alert" class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ actionError
             }}</p>
         <div
-            class="hidden 2xl:block w-full h-162 rounded-xl overflow-x-scroll overflow-y-scroll [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] mt-4">
-            <!-- Table para sa Dynamic Data galing Supabase -->
-            <table class="w-full min-w-[1500px] bg-white border border-gray-100 rounded-xl border-collapse overflow-x-auto">
-                <thead class="bg-blue-700 text-white">
-                    <tr class="grid grid-cols-11 text-left">
+            class="hidden 2xl:block w-full h-162 rounded-xl overflow-x-auto overflow-y-auto mt-4">            <!-- Table para sa Dynamic Data galing Supabase -->
+            <table class="w-full min-w-[2300px] bg-white border border-gray-100 rounded-xl border-collapse">                <thead class="bg-blue-700 text-white">
+                    <tr class="grid grid-cols-12 text-left">
                         <th class="p-3 font-semibold text-gray-50">Medicine Name</th>
+                        <th class="p-3 font-semibold text-gray-50">Brand Name</th>
                         <th class="p-3 font-semibold text-gray-50">Medicine ID</th>
                         <th class="p-3 font-semibold text-gray-50">Category</th>
                         <th class="p-3 font-semibold text-gray-50">Quantity</th>
@@ -456,36 +519,38 @@ onUnmounted(() => {
                 <InventorySkeleton v-if="isLoading" />
                 <tbody v-else-if="fetchError">
                     <tr>
-                        <td colspan="11" class="text-center p-6 text-red-600 text-sm">{{ fetchError }}</td>
+                        <td colspan="12" class="text-center p-6 text-red-600 text-sm">{{ fetchError }}</td>
                     </tr>
                 </tbody>
                 <tbody v-else-if="searchfilter.length === 0">
                     <tr>
-                        <td colspan="11" class="text-center p-6 text-gray-500 text-sm">
+                        <td colspan="12" class="text-center p-6 text-gray-500 text-sm">
                             Walang nakitang gamot na tumutugma sa iyong hinahanap.
                         </td>
                     </tr>
                 </tbody>
                 <tbody v-else class="divide-y divide-gray-100 w-full">
-                    <tr v-for="med in paginatedMedicines" :key="med.id"
-                        class="grid grid-cols-11 items-center hover:bg-gray-50 w-full">
+                    <tr v-for="med in paginatedMedicines" :key="med.batch_id"
+    class="grid grid-cols-12 items-center hover:bg-gray-50 w-full">
                         <td class="flex item-center justify-start text-center gap-3 p-3 text-gray-700">
                             <img v-if="med.image_url" :src="med.image_url" :alt="`${med.medicine_name} image`"
                                 class="h-10 w-10 rounded-lg object-cover">
                             <span v-else class="text-xs text-gray-400">No image</span>
                             <div class="flex items-center">{{ med.medicine_name }}</div>
                         </td>
+                        <td class="p-3 text-gray-600">{{ med.brand_name || '—' }}</td>
                         <td class="p-3 text-gray-500">{{ med.medicine_id || 'N/A' }}</td>
                         <td class="p-3 text-gray-600">{{ med.category }}</td>
-                        <td class="p-3 text-gray-700 font-medium">{{ quantityOf(med) }}</td>
+                        <td class="p-3 text-gray-700 font-medium">{{ displayedBatchQuantity(med) }}</td>
                         <td class="p-3 text-gray-700">₱{{ Number(med.price || 0).toFixed(2) }}</td>
                         <td class="p-3">
                             <span :class="{
-                                'bg-green-100 text-green-700': !isLowStock(med) && !isOutOfStock(med),
+                                'bg-gray-100 text-gray-700': isDisposed(med),
+                                'bg-green-100 text-green-700': !isDisposed(med) && !isLowStock(med) && !isOutOfStock(med),
                                 'bg-yellow-100 text-yellow-700': isLowStock(med),
-                                'bg-red-100 text-red-700': isOutOfStock(med)
+                                'bg-red-100 text-red-700': !isDisposed(med) && isOutOfStock(med)
                             }" class="px-2 py-1 text-xs rounded-full font-medium">
-                                {{ isOutOfStock(med) ? 'Out of Stock' : (isLowStock(med) ? 'Low Stock' : 'Available') }}
+                                {{ isDisposed(med) ? 'Disposed' : (isOutOfStock(med) ? 'Out of Stock' : (isLowStock(med) ? 'Low Stock' : 'Available')) }}
                             </span>
                         </td>
                         <td class="p-3 text-gray-700">{{ med.dosage }}</td>
@@ -500,6 +565,10 @@ onUnmounted(() => {
                                 Expiring Soon
                             </span>
 
+                            <span v-else-if="isDisposed(med)"
+                                class="rounded-full bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700">
+                                Disposed
+                            </span>
                             <span v-else-if="isExpired(med)"
                                 class="rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700">
                                 Expired
@@ -518,6 +587,12 @@ onUnmounted(() => {
                             <button title="Archive" @click="archiveMedicine(med)"
                                 class="p-1.5 text-gray-500 border border-gray-300 hover:bg-gray-100 rounded-lg transition">
                                 <Archive size="22" />
+                            </button>
+                            <button v-if="isExpired(med)" type="button" title="Dispose expired batch"
+                                :aria-label="`Dispose expired batch ${med.batch_number}`"
+                                @click="openDisposeBatch(med)"
+                                class="p-1.5 text-red-600 border border-red-200 hover:bg-red-50 rounded-lg transition">
+                                <Trash2 size="22" />
                             </button>
                         </td>
                     </tr>
@@ -544,7 +619,7 @@ onUnmounted(() => {
                 Walang nakitang gamot na tumutugma sa iyong hinahanap.
             </div>
             <template v-else>
-                <article v-for="med in paginatedMedicines" :key="med.id"
+                <article v-for="med in paginatedMedicines" :key="med.batch_id"
                     class="rounded-xl border border-gray-100 bg-white p-4">
                     <div class="flex items-start gap-3">
                         <img v-if="med.image_url" :src="med.image_url" :alt="`${med.medicine_name} image`"
@@ -555,14 +630,16 @@ onUnmounted(() => {
                         </div>
                         <div class="min-w-0 flex-1">
                             <h2 class="break-words font-semibold text-gray-800">{{ med.medicine_name }}</h2>
+                            <p class="mt-0.5 break-all text-xs text-gray-500">Brand: {{ med.brand_name || '—' }}</p>
                             <p class="mt-0.5 break-all text-xs text-gray-500">{{ med.medicine_id || 'N/A' }}</p>
                         </div>
                         <span :class="{
-                            'bg-green-100 text-green-700': !isLowStock(med) && !isOutOfStock(med),
+                            'bg-gray-100 text-gray-700': isDisposed(med),
+                            'bg-green-100 text-green-700': !isDisposed(med) && !isLowStock(med) && !isOutOfStock(med),
                             'bg-yellow-100 text-yellow-700': isLowStock(med),
-                            'bg-red-100 text-red-700': isOutOfStock(med)
+                            'bg-red-100 text-red-700': !isDisposed(med) && isOutOfStock(med)
                         }" class="shrink-0 rounded-full px-2 py-1 text-[11px] font-medium">
-                            {{ isOutOfStock(med) ? 'Out of Stock' : (isLowStock(med) ? 'Low Stock' : 'Available') }}
+                            {{ isDisposed(med) ? 'Disposed' : (isOutOfStock(med) ? 'Out of Stock' : (isLowStock(med) ? 'Low Stock' : 'Available')) }}
                         </span>
                     </div>
 
@@ -573,7 +650,7 @@ onUnmounted(() => {
                         </div>
                         <div>
                             <dt class="text-xs text-gray-500">Quantity</dt>
-                            <dd class="mt-0.5 font-medium text-gray-700">{{ quantityOf(med) }} {{ med.unit }}</dd>
+                            <dd class="mt-0.5 font-medium text-gray-700">{{ displayedBatchQuantity(med) }} {{ med.unit }}</dd>
                         </div>
                         <div>
                             <dt class="text-xs text-gray-500">Price</dt>
@@ -597,9 +674,23 @@ onUnmounted(() => {
                                     class="rounded-full bg-red-100 px-2 py-0.5 text-[11px] text-red-700">Expired</span>
                             </dd>
                         </div>
+                        <div class="min-w-0">
+                            <dt class="text-xs text-gray-500">Batch number</dt>
+                            <dd class="mt-0.5 break-words font-medium text-gray-700">{{ med.batch_number || '—' }}</dd>
+                        </div>
+                        <div v-if="isDisposed(med)" class="col-span-2 rounded-lg bg-gray-50 p-3">
+                            <dt class="text-xs font-medium text-gray-500">Disposal record</dt>
+                            <dd class="mt-1 text-gray-700">
+                                {{ displayedBatchQuantity(med) }} disposed on {{ formatDisplayDate(med.disposed_at) }}
+                            </dd>
+                            <dd class="mt-1 break-words text-xs text-gray-500">
+                                {{ med.disposal_reason || 'No remarks recorded' }}
+                                <span v-if="med.disposed_by_name"> · Processed by {{ med.disposed_by_name }}</span>
+                            </dd>
+                        </div>
                     </dl>
 
-                    <div class="mt-4 grid grid-cols-3 gap-2 border-t border-gray-100 pt-3">
+                    <div class="mt-4 grid grid-cols-4 gap-2 border-t border-gray-100 pt-3">
                         <button type="button" title="View" @click="viewMedicine(med)"
                             class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 transition hover:bg-blue-50">
                             <Eye :size="16" />
@@ -614,6 +705,12 @@ onUnmounted(() => {
                             class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 transition hover:bg-gray-100">
                             <Archive :size="16" />
                             <span>Archive</span>
+                        </button>
+                        <button v-if="isExpired(med)" type="button" title="Dispose expired batch"
+                            :aria-label="`Dispose expired batch ${med.batch_number}`"
+                            @click="openDisposeBatch(med)"
+                            class="flex min-h-11 items-center justify-center rounded-lg border border-red-200 text-red-600 transition hover:bg-red-50">
+                            <Trash2 :size="18" />
                         </button>
                     </div>
                 </article>
@@ -651,6 +748,74 @@ onUnmounted(() => {
         <AddMedicineModal :IsOpen="isEditModalOpen" :medicine="selectedMedicine" @close="closeEditMedicine"
             @saved="handleMedicineSaved" />
         <Addnewstocks :IsOpen="IsAddstockOpen" @close="IsAddstockOpen = false" @saved="handleStockSaved" />
+        <div v-if="batchForDisposal"
+            class="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+            @click.self="closeDisposeBatch">
+            <section role="dialog" aria-modal="true" aria-labelledby="dispose-batch-title"
+                class="w-full max-w-lg rounded-xl bg-white p-6 font-inter shadow-xl">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h2 id="dispose-batch-title" class="text-lg font-semibold text-gray-800">
+                            Confirm expired batch disposal
+                        </h2>
+                        <p class="mt-1 text-sm text-gray-500">
+                            This batch will be removed from available stock. The audit record will be retained.
+                        </p>
+                    </div>
+                    <button type="button" aria-label="Close disposal confirmation" @click="closeDisposeBatch"
+                        :disabled="isDisposing" class="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50">
+                        <X :size="18" />
+                    </button>
+                </div>
+
+                <dl class="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-gray-100 bg-gray-50 p-4 text-sm">
+                    <div class="col-span-2">
+                        <dt class="text-xs text-gray-500">Medicine</dt>
+                        <dd class="mt-0.5 font-medium text-gray-800">{{ batchForDisposal.medicine_name }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Brand name</dt>
+                        <dd class="mt-0.5 font-medium text-gray-800">{{ batchForDisposal.brand_name || '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Batch number</dt>
+                        <dd class="mt-0.5 font-medium text-gray-800">{{ batchForDisposal.batch_number || '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Expired quantity</dt>
+                        <dd class="mt-0.5 font-medium text-gray-800">
+                            {{ quantityOf(batchForDisposal) }} {{ batchForDisposal.unit }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Expiration date</dt>
+                        <dd class="mt-0.5 font-medium text-gray-800">
+                            {{ formatDisplayDate(batchForDisposal.expiration_date) }}
+                        </dd>
+                    </div>
+                </dl>
+
+                <label for="disposal-reason" class="mt-4 block text-sm font-medium text-gray-700">
+                    Disposal reason / remarks <span class="text-red-600">*</span>
+                </label>
+                <textarea id="disposal-reason" v-model="disposalReason" rows="3" required maxlength="1000"
+                    placeholder="Describe why this batch is being disposed."
+                    class="mt-1 w-full resize-y rounded-lg border border-gray-200 p-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-50"
+                    :disabled="isDisposing"></textarea>
+                <p v-if="disposalError" role="alert" class="mt-2 text-sm text-red-600">{{ disposalError }}</p>
+
+                <div class="mt-5 flex justify-end gap-2">
+                    <button type="button" @click="closeDisposeBatch" :disabled="isDisposing"
+                        class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-200 disabled:opacity-50">
+                        Cancel
+                    </button>
+                    <button type="button" @click="confirmDisposeBatch" :disabled="isDisposing"
+                        class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">
+                        {{ isDisposing ? 'Disposing...' : 'Confirm disposal' }}
+                    </button>
+                </div>
+            </section>
+        </div>
         <div v-if="selectedMedicine && !isEditModalOpen"
             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
             @click.self="selectedMedicine = null">
@@ -670,6 +835,7 @@ onUnmounted(() => {
                                 <h2 id="medicine-details-title" class="break-words text-xl font-bold text-gray-800">
                                     {{ selectedMedicine.medicine_name }}
                                 </h2>
+                                <p class="mt-1 text-sm text-gray-500">Brand: {{ selectedMedicine.brand_name || '—' }}</p>
                                 <p class="mt-1 text-sm text-gray-500">{{ selectedMedicine.medicine_id }}</p>
                             </div>
                             <span :class="{
@@ -704,7 +870,7 @@ onUnmounted(() => {
                     </div>
                     <div>
                         <dt class="text-xs text-gray-500">Quantity</dt>
-                        <dd class="mt-1 font-medium">{{ quantityOf(selectedMedicine) }}</dd>
+                        <dd class="mt-1 font-medium">{{ displayedBatchQuantity(selectedMedicine) }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-gray-500">Restock level</dt>
@@ -731,6 +897,20 @@ onUnmounted(() => {
                     <div class="sm:col-span-1">
                         <dt class="text-xs text-gray-500">Expiration date</dt>
                         <dd class="mt-1 font-medium">{{ formatDisplayDate(selectedMedicine.expiration_date) }}</dd>
+                    </div>
+                    <div v-if="isDisposed(selectedMedicine)" class="sm:col-span-2 rounded-lg bg-gray-50 p-3">
+                        <dt class="text-xs text-gray-500">Disposal record</dt>
+                        <dd class="mt-1 font-medium">
+                            {{ displayedBatchQuantity(selectedMedicine) }} disposed on
+                            {{ formatDisplayDate(selectedMedicine.disposed_at) }}
+                        </dd>
+                        <dd class="mt-1 text-gray-600">{{ selectedMedicine.disposal_reason || 'No remarks recorded' }}</dd>
+                        <dd v-if="selectedMedicine.disposed_by_name" class="mt-1 text-xs text-gray-500">
+                            Processed by {{ selectedMedicine.disposed_by_name }}
+                            <span v-if="selectedMedicine.disposed_by_role">
+                                ({{ selectedMedicine.disposed_by_role.replace(/_/g, ' ') }})
+                            </span>
+                        </dd>
                     </div>
                 </dl>
             </section>

@@ -43,6 +43,7 @@ const units = ref([
 
 const createDefaultForm = () => ({
     medicine_name: '',
+    brand_name: '',
     medicine_id: `MED-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
     category: '',
     quantity: 0,
@@ -198,6 +199,7 @@ async function saveMedicine(confirmedChanges = false) {
     try {
         const payload = {
             medicine_name: formData.value.medicine_name.trim(),
+            brand_name: formData.value.brand_name.trim() || null,
             medicine_id: formData.value.medicine_id,
             category: formData.value.category,
             quantity: Number(formData.value.quantity),
@@ -331,6 +333,12 @@ async function saveMedicine(confirmedChanges = false) {
                                     <input type="text" v-model="formData.medicine_name"
                                         class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-blue-700"
                                         placeholder="e.g. Biogesic" required>
+                                </div>
+                                <div class="grid gap-1">
+                                    <label class="font-inter text-sm font-medium text-[#404040]">Brand name</label>
+                                    <input type="text" v-model="formData.brand_name"
+                                        class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-blue-700"
+                                        placeholder="e.g. Biogesic">
                                 </div>
                                 <div class="grid gap-1">
                                     <label class="font-inter text-sm font-medium text-[#404040]">Medicine ID (Auto)

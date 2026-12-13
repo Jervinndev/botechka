@@ -128,3 +128,17 @@ export async function addMedicineStock(medicineId, quantity, stockDetails) {
         return { data: null, error }
     }
 }
+
+export async function disposeExpiredMedicineBatch(batchId, reason) {
+    const trimmedReason = String(reason || '').trim()
+    if (!trimmedReason) throw new Error('A disposal reason or remarks is required.')
+
+    const { data, error } = await supabase.rpc('dispose_expired_medicine_batch', {
+        p_batch_id: batchId,
+        p_reason: trimmedReason
+    })
+
+    if (error) throw new Error(error.message)
+
+    return data
+}

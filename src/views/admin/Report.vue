@@ -1,20 +1,22 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ChartColumn, Printer, Download, Search } from '@lucide/vue'
 import { supabase } from '../../supabase/supabase'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
-import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dates.js'
+import { addDaysToDate, formatDisplayDate, formatDisplayDateTime, getLocalDateString } from '../../utils/dates.js'
 
 const reportTypes = ['Category', 'Inventory', 'Dispensing', 'Beneficiary', 'Supplier', 'Audit Trail', 'Return']
-const inventoryStatusFilters = ['All', 'Expired', 'Low Stock', 'Out of Stock']
+const inventoryStatusFilters = ['All', 'In Stock', 'Low Stock', 'Out of Stock', 'Expiring Soon', 'Expired', 'Disposed']
 const selectedReport = ref('Category')
 const inventoryStatusFilter = ref('All')
+const currentDate = ref(getLocalDateString())
 const searchQuery = ref('')
 const startDate = ref('')
 const endDate = ref('')
 const reportData = ref({
     medicines: [],
+    medicineBatches: [],
     transactions: [],
     beneficiaries: [],
     requests: [],
@@ -22,6 +24,7 @@ const reportData = ref({
 })
 const isLoading = ref(false)
 const errorMessage = ref('')
+let currentDateTimer
 
 function printReport() {
     window.print()
@@ -31,8 +34,11 @@ async function fetchReportData() {
     isLoading.value = true
     errorMessage.value = ''
     try {
-        const [medicinesResult, transactionsResult, beneficiariesResult, requestsResult, auditResult] = await Promise.all([
+        const [medicinesResult, batchesResult, transactionsResult, beneficiariesResult, requestsResult, auditResult] = await Promise.all([
             supabase.from('medicines').select('*').is('archived_at', null).order('created_at', { ascending: false }),
+            supabase.from('medicine_batches')
+                .select('id, medicine_id, batch_number, quantity, expiration_date, status, created_at')
+                .order('expiration_date', { ascending: true }),
             supabase.from('distribution_transactions').select(`
                 distribution_transaction_id, distribution_date, purpose, returned_at, voided_at,
                 beneficiaries(first_name, middle_name, last_name, suffix),
@@ -50,11 +56,13 @@ async function fetchReportData() {
                 .order('created_at', { ascending: false })
                 .limit(500)
         ])
-        const failed = [medicinesResult, transactionsResult, beneficiariesResult, requestsResult, auditResult].find((result) => result.error)
+        const failed = [medicinesResult, batchesResult, transactionsResult, beneficiariesResult, requestsResult, auditResult]
+            .find((result) => result.error)
         if (failed?.error) throw failed.error
 
         reportData.value = {
             medicines: medicinesResult.data || [],
+            medicineBatches: batchesResult.data || [],
             transactions: transactionsResult.data || [],
             beneficiaries: beneficiariesResult.data || [],
             requests: requestsResult.data || [],
@@ -77,19 +85,75 @@ function inDateRange(dateValue) {
     return true
 }
 
-function isExpired(expirationDate) {
-    if (!expirationDate) return false
-
-    const expirationDay = String(expirationDate).slice(0, 10)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(expirationDay)) {
-        const now = new Date()
-        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-        return expirationDay < today
+const inventoryRecords = computed(() => {
+    const batchesByMedicine = new Map()
+    for (const batch of reportData.value.medicineBatches) {
+        const medicineBatches = batchesByMedicine.get(batch.medicine_id) || []
+        medicineBatches.push(batch)
+        batchesByMedicine.set(batch.medicine_id, medicineBatches)
     }
 
-    const expiration = new Date(expirationDate)
-    return !Number.isNaN(expiration.getTime()) && expiration < new Date()
-}
+    return reportData.value.medicines.map((medicine) => {
+        const batches = batchesByMedicine.get(medicine.id) || []
+        const quantity = Math.max(0, Number(medicine.quantity) || 0)
+        const activeBatches = batches.filter((batch) =>
+            !['disposed', 'archived'].includes(String(batch.status || '').toLowerCase())
+        )
+        const hasExpiredBatch = quantity > 0 && activeBatches.some((batch) =>
+            Number(batch.quantity) > 0 &&
+            /^\d{4}-\d{2}-\d{2}$/.test(String(batch.expiration_date || '')) &&
+            batch.expiration_date < currentDate.value
+        )
+        const expiringCutoff = addDaysToDate(currentDate.value, 30)
+        const hasExpiringBatch = quantity > 0 && activeBatches.some((batch) =>
+            Number(batch.quantity) > 0 &&
+            /^\d{4}-\d{2}-\d{2}$/.test(String(batch.expiration_date || '')) &&
+            batch.expiration_date >= currentDate.value &&
+            batch.expiration_date <= expiringCutoff
+        )
+        const hasDisposedBatch = batches.some((batch) =>
+    String(batch.status || '').trim().toLowerCase() === 'disposed'
+)
+
+const hasRemainingActiveStock = activeBatches.some((batch) =>
+    Number(batch.quantity) > 0
+)
+
+const disposedOnly = hasDisposedBatch && !hasRemainingActiveStock
+
+        const restockLevel = Math.max(0, Number(medicine.restock_level) || 0)
+        const status = disposedOnly ? 'Disposed'
+            : quantity <= 0 ? 'Out of Stock'
+                : hasExpiredBatch ? 'Expired'
+                    : hasExpiringBatch ? 'Expiring Soon'
+                        : quantity <= restockLevel ? 'Low Stock' : 'In Stock'
+        const datedBatches = batches
+            .filter((batch) => Number(batch.quantity) > 0 || String(batch.status || '').toLowerCase() === 'disposed')
+            .filter((batch) => /^\d{4}-\d{2}-\d{2}$/.test(String(batch.expiration_date || '')))
+            .sort((first, second) => first.expiration_date.localeCompare(second.expiration_date))
+
+        return {
+            id: medicine.id,
+            medicineId: medicine.medicine_id,
+            name: medicine.medicine_name,
+            category: medicine.category,
+            stock: quantity,
+            unit: medicine.unit,
+            expiry: datedBatches[0]?.expiration_date || null,
+            batches: [...new Set(datedBatches.map((batch) => batch.batch_number).filter(Boolean))].join(', '),
+            status,
+            created_at: medicine.created_at
+        }
+    })
+})
+
+const inventoryStatusCounts = computed(() => {
+    const rows = inventoryRecords.value.filter((medicine) => inDateRange(medicine.created_at))
+    return Object.fromEntries(inventoryStatusFilters.map((status) => [
+        status,
+        status === 'All' ? rows.length : rows.filter((medicine) => medicine.status === status).length
+    ]))
+})
 
 function getTransactionGrossValue(transaction) {
     return (transaction.distribution_items || []).reduce(
@@ -112,7 +176,7 @@ const reportRows = computed(() => {
 
     if (selectedReport.value === 'Category') {
         const grouped = new Map()
-        for (const medicine of medicines.filter((item) => inDateRange(item.created_at))) {
+        for (const medicine of inventoryRecords.value.filter((item) => inDateRange(item.created_at))) {
             const category = medicine.category || 'Uncategorized'
             const row = grouped.get(category) || {
                 id: category,
@@ -121,14 +185,18 @@ const reportRows = computed(() => {
                 stock: 0,
                 lowStock: 0,
                 outOfStock: 0,
-                expired: 0
+                expiringSoon: 0,
+                expired: 0,
+                disposed: 0
             }
-            const stock = Number(medicine.quantity) || 0
+            const stock = medicine.stock
             row.medicineCount += 1
             row.stock += stock
-            if (stock > 0 && stock <= Math.max(0, Number(medicine.restock_level) || 0)) row.lowStock += 1
-            if (stock === 0) row.outOfStock += 1
-            if (medicine.expiration_date && new Date(medicine.expiration_date) < new Date()) row.expired += 1
+            if (medicine.status === 'Low Stock') row.lowStock += 1
+            if (medicine.status === 'Out of Stock') row.outOfStock += 1
+            if (medicine.status === 'Expiring Soon') row.expiringSoon += 1
+            if (medicine.status === 'Expired') row.expired += 1
+            if (medicine.status === 'Disposed') row.disposed += 1
             grouped.set(category, row)
         }
         rows = [...grouped.values()].map((row) => ({
@@ -136,24 +204,10 @@ const reportRows = computed(() => {
             status: row.outOfStock || row.lowStock ? 'Low' : 'Healthy'
         }))
     } else if (selectedReport.value === 'Inventory') {
-        rows = medicines.filter((medicine) => {
-            if (!inDateRange(medicine.created_at)) return false
-
-            const quantity = Number(medicine.quantity)
-            const restockLevel = Number(medicine.restock_level)
-            if (inventoryStatusFilter.value === 'Expired') return isExpired(medicine.expiration_date)
-            if (inventoryStatusFilter.value === 'Low Stock') return quantity > 0 && quantity <= restockLevel
-            if (inventoryStatusFilter.value === 'Out of Stock') return quantity === 0
-            return true
-        }).map((medicine) => ({
-            id: medicine.id,
-            name: medicine.medicine_name,
-            category: medicine.category,
-            stock: medicine.quantity,
-            unit: medicine.unit,
-            expiry: medicine.expiration_date,
-            status: Number(medicine.quantity) === 0 ? 'Out of stock' : Number(medicine.quantity) <= Math.max(0, Number(medicine.restock_level) || 0) ? 'Low stock' : 'Available'
-        }))
+        rows = inventoryRecords.value.filter((medicine) =>
+            inDateRange(medicine.created_at) &&
+            (inventoryStatusFilter.value === 'All' || medicine.status === inventoryStatusFilter.value)
+        )
     } else if (selectedReport.value === 'Dispensing') {
         rows = reportData.value.transactions
             .filter((transaction) => inDateRange(transaction.distribution_date))
@@ -278,8 +332,8 @@ const returnSummary = computed(() => {
 })
 const reportColumns = computed(() => {
     const columns = {
-        Category: [['id', 'ID'], ['category', 'Category Name'], ['medicineCount', 'No. of Medicines'], ['stock', 'Total Stock'], ['lowStock', 'Low Stock'], ['outOfStock', 'Out of Stock'], ['status', 'Status'], ['expired', 'Expired']],
-        Inventory: [['id', 'Medicine ID'], ['name', 'Medicine'], ['category', 'Category'], ['stock', 'Stock'], ['unit', 'Unit'], ['expiry', 'Expiration'], ['status', 'Status']],
+        Category: [['id', 'ID'], ['category', 'Category Name'], ['medicineCount', 'No. of Medicines'], ['stock', 'Total Stock'], ['lowStock', 'Low Stock'], ['outOfStock', 'Out of Stock'], ['expiringSoon', 'Expiring Soon'], ['expired', 'Expired'], ['disposed', 'Disposed'], ['status', 'Status']],
+        Inventory: [['medicineId', 'Medicine ID'], ['name', 'Medicine'], ['category', 'Category'], ['batches', 'Batch(es)'], ['stock', 'Stock'], ['unit', 'Unit'], ['expiry', 'Expiration'], ['status', 'Status']],
         Dispensing: [['id', 'Transaction'], ['date', 'Date & Time'], ['beneficiary', 'Beneficiary'], ['items', 'Medicines'], ['quantity', 'Quantity'], ['purpose', 'Purpose'], ['status', 'Status']],
         Beneficiary: [['id', 'Beneficiary ID'], ['name', 'Name'], ['type', 'Type'], ['barangay', 'Barangay'], ['eligibility', 'Eligibility'], ['status', 'Status'], ['registered', 'Registered']],
         Supplier: [['supplier', 'Supplier'], ['medicineCount', 'No. of Medicines'], ['stock', 'Total Stock']],
@@ -315,6 +369,13 @@ function exportCsv() {
 
 onMounted(() => {
     fetchReportData()
+    currentDateTimer = window.setInterval(() => {
+        currentDate.value = getLocalDateString()
+    }, 60 * 1000)
+})
+
+onUnmounted(() => {
+    window.clearInterval(currentDateTimer)
 })
 </script>
 
@@ -380,6 +441,10 @@ onMounted(() => {
                     :class="inventoryStatusFilter === filter ? 'bg-blue-700 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'"
                     class="rounded-md px-4 py-2 text-sm font-medium transition">
                     {{ filter }}
+                    <span class="ml-1 rounded-full bg-white/20 px-2 py-0.5 text-xs"
+                        :class="inventoryStatusFilter === filter ? 'text-white' : 'text-slate-500'">
+                        {{ inventoryStatusCounts[filter] }}
+                    </span>
                 </button>
             </div>
 
