@@ -1,18 +1,21 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
     User, Search, Package, ChevronDown, ChevronLeft, ChevronRight, ArrowUpRight,
     EllipsisVertical, Pencil, Plus, X
 } from '@lucide/vue'
 import {
     createManagedAccount,
+    getManagedAccountCounts,
     getManagedAccounts,
     updateManagedAccountRole
 } from '../../services/AccountManagement'
 import { getMyProfile } from '../../services/Authservices'
+import { supabase } from '../../supabase/supabase.js'
 import { formatDisplayDate } from '../../utils/dates.js'
 
 const accounts = ref([])
+const roleCounts = ref(null)
 const currentRole = ref('')
 const searchQuery = ref('')
 const selectedRole = ref('All roles')
@@ -59,24 +62,49 @@ const filteredAccounts = computed(() => {
     })
 })
 
-const roleCounts = computed(() => ({
-    super_admin: accounts.value.filter((account) => account.role?.toLowerCase() === 'super_admin').length,
-    admin: accounts.value.filter((account) => account.role?.toLowerCase() === 'admin').length,
-    personnel: accounts.value.filter((account) => account.role?.toLowerCase() === 'personnel').length,
-    beneficiary: accounts.value.filter((account) => account.role?.toLowerCase() === 'beneficiary').length
-}))
-
 async function loadAccounts() {
     isLoading.value = true
     errorMessage.value = ''
-    try {
-        accounts.value = await getManagedAccounts()
-    } catch (error) {
-        console.error('Unable to load managed accounts:', error)
-        errorMessage.value = error.message || 'Unable to load accounts.'
-    } finally {
-        isLoading.value = false
+
+    const [accountsResult, countsResult] = await Promise.allSettled([
+        getManagedAccounts(),
+        getManagedAccountCounts()
+    ])
+
+    if (accountsResult.status === 'fulfilled') {
+        accounts.value = accountsResult.value
+    } else {
+        console.error('Unable to load managed accounts:', accountsResult.reason)
+        errorMessage.value = accountsResult.reason?.message || 'Unable to load accounts.'
     }
+
+    if (countsResult.status === 'fulfilled') {
+        roleCounts.value = countsResult.value
+    } else {
+        console.error('Unable to load account summary counts:', countsResult.reason)
+        if (!errorMessage.value) {
+            errorMessage.value = countsResult.reason?.message || 'Unable to load account summary counts.'
+        }
+    }
+
+    isLoading.value = false
+}
+
+async function refreshRoleCounts() {
+    try {
+        roleCounts.value = await getManagedAccountCounts()
+    } catch (error) {
+        console.error('Unable to refresh account summary counts:', error)
+        errorMessage.value = error.message || 'Unable to refresh account summary counts.'
+    }
+}
+
+function handleCountRefresh() {
+    void refreshRoleCounts()
+}
+
+function handleVisibilityChange() {
+    if (document.visibilityState === 'visible') handleCountRefresh()
 }
 
 function getName(account) {
@@ -158,6 +186,9 @@ async function saveRole() {
     }
 }
 
+let accountCountsChannel
+let accountCountsRefreshInterval
+
 onMounted(async () => {
     const profileResult = await getMyProfile()
     if (!profileResult.success) {
@@ -166,6 +197,22 @@ onMounted(async () => {
     }
     currentRole.value = profileResult.data.role?.toLowerCase() || ''
     await loadAccounts()
+
+    accountCountsChannel = supabase
+        .channel('account-management-counts')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, handleCountRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'beneficiaries' }, handleCountRefresh)
+        .subscribe()
+    accountCountsRefreshInterval = window.setInterval(handleCountRefresh, 30000)
+    window.addEventListener('focus', handleCountRefresh)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+    if (accountCountsChannel) supabase.removeChannel(accountCountsChannel)
+    if (accountCountsRefreshInterval) window.clearInterval(accountCountsRefreshInterval)
+    window.removeEventListener('focus', handleCountRefresh)
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 </script>
 
@@ -197,12 +244,15 @@ onMounted(async () => {
                         <p class="text-sm font-semibold text-slate-900">{{ card.label }}</p>
                         <p class="text-xs text-slate-500">{{ card.detail }}</p>
                     </div>
-                    <p class="text-3xl font-bold leading-none text-slate-900">{{ roleCounts[card.role] }}</p>
+                    <p class="text-3xl font-bold leading-none text-slate-900">
+                        {{ roleCounts ? roleCounts[card.role] : '—' }}
+                    </p>
                 </div>
                 <div class="mt-4 flex items-center justify-between text-xs font-medium text-slate-500">
                     <span class="flex items-center gap-2">
                         <span class="h-2 w-2 rounded-full" :class="card.color"></span>
-                        {{ roleCounts[card.role] }} account(s)
+                        <template v-if="roleCounts">{{ roleCounts[card.role] }} account(s)</template>
+                        <template v-else>Loading count...</template>
                     </span>
                     <ArrowUpRight :size="14" class="text-blue-500" />
                 </div>

@@ -11,6 +11,37 @@ export async function getManagedAccounts() {
     return data
 }
 
+export async function getManagedAccountCounts() {
+    const { data, error } = await supabase.rpc('get_account_management_counts')
+    if (error) throw new Error(error.message)
+
+    if (data == null) throw new Error('The account count query returned no data.')
+    if (typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('The account count query returned an invalid response.')
+    }
+
+    const parseCount = (value, field) => {
+        if (value == null || (typeof value === 'string' && value.trim() === '')) {
+            throw new Error(`The account count query did not return a ${field} count.`)
+        }
+
+        const count = typeof value === 'number' || typeof value === 'string'
+            ? Number(value)
+            : NaN
+        if (!Number.isInteger(count) || count < 0) {
+            throw new Error(`The account count query returned an invalid ${field} count.`)
+        }
+        return count
+    }
+
+    return {
+        super_admin: parseCount(data.super_admin, 'Super Admin'),
+        admin: parseCount(data.admin, 'Admin'),
+        personnel: parseCount(data.personnel, 'Personnel'),
+        beneficiary: parseCount(data.beneficiaries, 'Beneficiary')
+    }
+}
+
 export async function createManagedAccount(account) {
     const { data, error } = await supabase.functions.invoke('manage-accounts', {
         body: { action: 'create', ...account }
