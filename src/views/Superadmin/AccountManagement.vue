@@ -17,6 +17,7 @@ import { formatDisplayDate } from '../../utils/dates.js'
 const accounts = ref([])
 const roleCounts = ref(null)
 const currentRole = ref('')
+const currentAccountId = ref('')
 const searchQuery = ref('')
 const selectedRole = ref('All roles')
 const isLoading = ref(false)
@@ -38,11 +39,10 @@ const newAccount = ref({
 })
 const newRole = ref('')
 const roleOptions = computed(() => currentRole.value === 'admin'
-    ? [{ value: 'personnel', label: 'Personnel' }, { value: 'beneficiary', label: 'Beneficiary' }]
+    ? [{ value: 'personnel', label: 'Personnel' }]
     : [
         { value: 'personnel', label: 'Personnel' },
         { value: 'admin', label: 'Admin' },
-        { value: 'beneficiary', label: 'Beneficiary' },
         { value: 'super_admin', label: 'Super Admin' }
     ])
 
@@ -54,10 +54,15 @@ const filteredAccounts = computed(() => {
             account.mname,
             account.lname,
             account.email,
+            account.barangay,
+            account.contactnumber,
             account.role
         ].some((value) => String(value || '').toLowerCase().includes(query))
+        const selectedRoleValue = selectedRole.value === 'Beneficiaries'
+            ? 'beneficiary'
+            : selectedRole.value.toLowerCase().replaceAll(' ', '_')
         const roleMatches = selectedRole.value === 'All roles'
-            || account.role?.toLowerCase() === selectedRole.value.toLowerCase().replace(' ', '_')
+            || account.role?.toLowerCase() === selectedRoleValue
         return searchMatches && roleMatches
     })
 })
@@ -108,7 +113,9 @@ function handleVisibilityChange() {
 }
 
 function getName(account) {
-    return [account.fname, account.mname, account.lname].filter(Boolean).join(' ') || account.email
+    return [account.fname, account.mname, account.lname].filter(Boolean).join(' ')
+        || account.email
+        || 'N/A'
 }
 
 function getInitials(account) {
@@ -119,8 +126,27 @@ function getInitials(account) {
         .toUpperCase() || account.email?.[0]?.toUpperCase() || '?'
 }
 
+function canChangeRole(account) {
+    if (!account) return false
+    const role = account.role?.toLowerCase()
+    if (currentRole.value === 'admin') return role === 'personnel'
+    return currentRole.value === 'super_admin'
+        && account.id !== currentAccountId.value
+        && role !== 'beneficiary'
+}
+
 function formatCreatedAt(date) {
     return formatDisplayDate(date)
+}
+
+function formatRole(role) {
+    const labels = {
+        super_admin: 'Super Admin',
+        admin: 'Admin',
+        personnel: 'Personnel',
+        beneficiary: 'Beneficiary'
+    }
+    return labels[String(role || '').toLowerCase()] || 'N/A'
 }
 
 function openCreateModal() {
@@ -148,6 +174,10 @@ async function saveNewAccount() {
         errorMessage.value = 'Passwords do not match.'
         return
     }
+    if (!roleOptions.value.some((role) => role.value === newAccount.value.role)) {
+        errorMessage.value = 'Choose a supported account role.'
+        return
+    }
     isSaving.value = true
     try {
         await createManagedAccount(newAccount.value)
@@ -163,6 +193,7 @@ async function saveNewAccount() {
 }
 
 function openRoleModal(account) {
+    if (!canChangeRole(account)) return
     roleModalAccount.value = account
     newRole.value = account.role?.toLowerCase() || 'personnel'
     errorMessage.value = ''
@@ -171,6 +202,11 @@ function openRoleModal(account) {
 
 async function saveRole() {
     if (!roleModalAccount.value || isSaving.value) return
+    if (!canChangeRole(roleModalAccount.value)
+        || !roleOptions.value.some((role) => role.value === newRole.value)) {
+        errorMessage.value = 'Choose a supported account role.'
+        return
+    }
     isSaving.value = true
     errorMessage.value = ''
     try {
@@ -196,11 +232,14 @@ onMounted(async () => {
         return
     }
     currentRole.value = profileResult.data.role?.toLowerCase() || ''
+    currentAccountId.value = profileResult.data.id || ''
     await loadAccounts()
 
     accountCountsChannel = supabase
         .channel('account-management-counts')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, handleCountRefresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
+            void loadAccounts()
+        })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'beneficiaries' }, handleCountRefresh)
         .subscribe()
     accountCountsRefreshInterval = window.setInterval(handleCountRefresh, 30000)
@@ -285,7 +324,7 @@ onUnmounted(() => {
                             <option>Super Admin</option>
                             <option>Admin</option>
                             <option>Personnel</option>
-                            <option>Beneficiary</option>
+                            <option>Beneficiaries</option>
                         </select>
                         <ChevronDown :size="14" class="pointer-events-none absolute right-3" />
                     </label>
@@ -303,6 +342,8 @@ onUnmounted(() => {
                         <tr class="border-y border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                             <th class="px-5 py-3">User</th>
                             <th class="px-5 py-3">Email address</th>
+                            <th class="px-5 py-3">Barangay</th>
+                            <th class="px-5 py-3">Contact number</th>
                             <th class="px-5 py-3">Role</th>
                             <th class="px-5 py-3">Created</th>
                             <th class="px-5 py-3"></th>
@@ -310,17 +351,20 @@ onUnmounted(() => {
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         <tr v-if="isLoading">
-                            <td colspan="5" class="px-5 py-8 text-center text-sm text-slate-500">Loading accounts...</td>
+                            <td colspan="7" class="px-5 py-8 text-center text-sm text-slate-500">Loading accounts...</td>
                         </tr>
                         <tr v-else-if="!filteredAccounts.length">
-                            <td colspan="5" class="px-5 py-8 text-center text-sm text-slate-500">
+                            <td colspan="7" class="px-5 py-8 text-center text-sm text-slate-500">
                                 {{ errorMessage || 'No accounts found.' }}
                             </td>
                         </tr>
                         <tr v-for="account in filteredAccounts" :key="account.id" class="hover:bg-slate-50">
                             <td class="px-5 py-4">
                                 <div class="flex items-center gap-3">
-                                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">
+                                    <img v-if="account.avatar_url" :src="account.avatar_url" alt=""
+                                        class="h-10 w-10 shrink-0 rounded-full object-cover" />
+                                    <div v-else
+                                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">
                                         {{ getInitials(account) }}
                                     </div>
                                     <div>
@@ -330,14 +374,16 @@ onUnmounted(() => {
                                 </div>
                             </td>
                             <td class="px-5 py-4 text-slate-700">{{ account.email }}</td>
+                            <td class="px-5 py-4 text-slate-700">{{ account.barangay || 'N/A' }}</td>
+                            <td class="px-5 py-4 text-slate-700">{{ account.contactnumber || 'N/A' }}</td>
                             <td class="px-5 py-4">
                                 <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">
-                                    {{ account.role?.replace('_', ' ') }}
+                                    {{ formatRole(account.role) }}
                                 </span>
                             </td>
                             <td class="px-5 py-4 font-medium text-slate-500">{{ formatCreatedAt(account.created_at) }}</td>
                             <td class="px-5 py-4 text-right">
-                                <button v-if="currentRole === 'super_admin' || account.role === 'personnel'"
+                                <button v-if="canChangeRole(account)"
                                     type="button" @click="openRoleModal(account)"
                                     class="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Change account role">
                                     <EllipsisVertical :size="18" />

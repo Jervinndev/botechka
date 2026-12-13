@@ -109,8 +109,7 @@ ON public.profiles
 FOR SELECT
 TO authenticated
 USING (
-    role IN ('admin', 'personnel')
-    AND public.is_current_user_admin()
+    public.is_current_user_admin()
 );
 
 DROP POLICY IF EXISTS "Users can update their own profile" ON public.profiles;
@@ -120,6 +119,22 @@ FOR UPDATE
 TO authenticated
 USING (auth.uid() = id)
 WITH CHECK (auth.uid() = id);
+
+DROP POLICY IF EXISTS "Super admins can update profiles" ON public.profiles;
+CREATE POLICY "Super admins can update profiles"
+ON public.profiles
+FOR UPDATE
+TO authenticated
+USING (public.is_current_user_super_admin())
+WITH CHECK (public.is_current_user_super_admin());
+
+DROP POLICY IF EXISTS "Admins can update personnel profiles" ON public.profiles;
+CREATE POLICY "Admins can update personnel profiles"
+ON public.profiles
+FOR UPDATE
+TO authenticated
+USING (role = 'personnel' AND public.is_current_user_admin())
+WITH CHECK (role = 'personnel' AND public.is_current_user_admin());
 
 REVOKE UPDATE (role) ON public.profiles FROM authenticated;
 
@@ -135,7 +150,7 @@ BEGIN
             RETURN NEW;
         END IF;
         IF OLD.role = 'personnel'
-           AND NEW.role IN ('personnel', 'beneficiary')
+           AND NEW.role = 'personnel'
            AND public.is_current_user_admin() THEN
             RETURN NEW;
         END IF;
@@ -157,8 +172,8 @@ BEGIN
     IF auth.uid() IS NULL OR NOT public.is_current_user_admin() THEN
         RAISE EXCEPTION 'Only an admin can manage personnel accounts.';
     END IF;
-    IF p_user_id = auth.uid() OR p_role NOT IN ('personnel', 'beneficiary') THEN
-        RAISE EXCEPTION 'Admins can only deactivate or retain personnel accounts.';
+    IF p_user_id = auth.uid() OR p_role <> 'personnel' THEN
+        RAISE EXCEPTION 'Admins can only retain personnel accounts.';
     END IF;
 
     UPDATE public.profiles
