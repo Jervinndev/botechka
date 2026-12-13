@@ -116,7 +116,7 @@ onMounted(loadMedicines)
                     </div>
                 </div>
                 <div class="flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
-                    <span class="text-xs font-bold text-gray-800">{{ medicine.quantity }} available</span>
+                    <span class="text-xs font-bold text-gray-800">{{ medicine.quantity }} available medicine(s)</span>
                     <button type="button" @click="requestMedicine(medicine)"
                         class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-800">
                         Request

@@ -48,7 +48,7 @@ function withRequestItems(request) {
 export async function getAvailableRequestMedicines() {
     const { data, error } = await supabase
         .from('medicines')
-        .select('id, medicine_name, dosage, unit, quantity, price')
+        .select('id, medicine_name, category, dosage, unit, quantity, price')
         .is('archived_at', null)
         .gt('quantity', 0)
         .order('medicine_name', { ascending: true })
@@ -79,7 +79,29 @@ export async function getMyMedicineRequests() {
 
     if (error) throw new Error(error.message)
 
-    return (data || []).map(withRequestItems)
+    const requests = data || []
+    if (!requests.length) return []
+
+    const { data: distributions, error: distributionError } = await supabase
+        .from('distribution_transactions')
+        .select('medicine_request_id, dispensed_by_name, total_value')
+        .in('medicine_request_id', requests.map((request) => request.request_id))
+
+    if (distributionError) throw new Error(distributionError.message)
+
+    const distributionByRequest = new Map((distributions || []).map((distribution) => [
+        String(distribution.medicine_request_id),
+        distribution
+    ]))
+
+    return requests.map((request) => {
+        const distribution = distributionByRequest.get(String(request.request_id))
+        return {
+            ...withRequestItems(request),
+            dispensed_by_name: distribution?.dispensed_by_name || null,
+            total_value: distribution?.total_value ?? null
+        }
+    })
 }
 
 export async function getAllMedicineRequests() {
