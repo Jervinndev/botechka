@@ -1,22 +1,24 @@
 import { supabase } from '../supabase/supabase'
 
 export async function getSuppliers({ includeArchived = false } = {}) {
-    let query = supabase.from('suppliers').select('*').order('created_at', { ascending: false })
+    let query = supabase.from('suppliers')
+        .select('id, supplier_code, company_name, contact_person, contact_number, email, location, supplier_type, archived_at, created_at, updated_at')
+        .order('created_at', { ascending: false })
     query = includeArchived ? query.not('archived_at', 'is', null) : query.is('archived_at', null)
     const { data, error } = await query
-    if (error) throw new Error(error.message)
-    return data
+    if (error) throw new Error(`Unable to retrieve supplier records: ${error.message}`)
+    return data || []
 }
 
 export async function saveSupplier(supplier) {
+    const optionalText = (value) => String(value ?? '').trim() || null
     const payload = {
-        supplier_code: supplier.supplier_code.trim(),
-        company_name: supplier.company_name.trim(),
-        contact_person: supplier.contact_person.trim() || null,
-        contact_number: supplier.contact_number.trim() || null,
-        email: supplier.email.trim() || null,
-        location: supplier.location.trim() || null,
-        supplier_type: supplier.supplier_type,
+        company_name: String(supplier.company_name || '').trim(),
+        contact_person: optionalText(supplier.contact_person),
+        contact_number: optionalText(supplier.contact_number),
+        email: optionalText(supplier.email),
+        location: optionalText(supplier.location),
+        supplier_type: supplier.supplier_type || 'Private',
         updated_at: new Date().toISOString()
     }
 
