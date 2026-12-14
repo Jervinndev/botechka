@@ -1096,13 +1096,6 @@ watch(() => route.query.requestId, (requestId) => {
                                                 class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 text-gray-500 transition hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40">
                                                 <RotateCcw :size="15" />
                                             </button>
-                                            <button type="button"
-                                                :title="transaction.returned_at || transaction.voided_at || hasRecordedReturns(transaction) ? 'Returns already recorded' : 'Void this dispensing record'"
-                                                :disabled="Boolean(transaction.returned_at || transaction.voided_at || hasRecordedReturns(transaction))"
-                                                @click="askVoidTransaction(transaction)"
-                                                class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 text-gray-500 transition hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40">
-                                                <X :size="15" />
-                                            </button>
                                         </div>
                                     </td>
                                 </tr>
