@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { Pencil, Eye, Archive, RotateCcw, X, Check } from '@lucide/vue'
 import Addnewbeneficiary from '../../components/modals/AddNewBeneficiary.vue'
 import { getBeneficiaries, setBeneficiaryEligibility } from '../../services/Beneficiaries'
@@ -7,7 +7,6 @@ import { setRecordArchived } from '../../services/Archive'
 import { supabase } from '../../supabase/supabase'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import TablePagination from '../../components/TablePagination.vue'
-import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { calculateAge, formatDisplayDate } from '../../utils/dates.js'
 
@@ -19,42 +18,37 @@ const searchQuery = ref('')
 const selectedType = ref('All')
 const isLoading = ref(true)
 const errorMessage = ref('')
-
-const filteredBeneficiaries = computed(() => {
-    const query = searchQuery.value.trim().toLowerCase()
-
-    return beneficiaries.value.filter((beneficiary) => {
-        const matchesSearch = !query || [
-            beneficiary.beneficiary_code,
-            beneficiary.first_name,
-            beneficiary.middle_name,
-            beneficiary.last_name,
-            beneficiary.suffix,
-            beneficiary.barangay,
-            beneficiary.eligibility,
-            beneficiary.beneficiary_type
-        ].some((value) => String(value ?? '').toLowerCase().includes(query))
-        const matchesType = selectedType.value === 'All'
-            || beneficiary.beneficiary_type?.toLowerCase() === selectedType.value.toLowerCase()
-
-        return matchesSearch && matchesType
-    })
-})
-const { currentPage: beneficiaryPage, paginatedItems: paginatedBeneficiaries } = usePagination(filteredBeneficiaries)
+const successMessage = ref('')
+const beneficiaryPage = ref(1)
+const beneficiaryCount = ref(0)
+const beneficiaryPageSize = 10
 
 async function fetchBeneficiaries() {
     isLoading.value = true
     errorMessage.value = ''
 
     try {
-        const result = await getBeneficiaries()
+        const result = await getBeneficiaries({
+            search: searchQuery.value,
+            type: selectedType.value,
+            page: beneficiaryPage.value,
+            pageSize: beneficiaryPageSize
+        })
         if (result.error) throw result.error
         beneficiaries.value = result.data || []
+        beneficiaryCount.value = result.count || 0
     } catch (error) {
         console.error('Unable to load beneficiaries:', error)
         errorMessage.value = error.message || 'Hindi ma-load ang beneficiaries. Subukan ulit.'
     } finally {
         isLoading.value = false
+    }
+}
+
+async function handleBeneficiarySaved(savedBeneficiary) {
+    await fetchBeneficiaries()
+    if (savedBeneficiary?.beneficiary_code) {
+        successMessage.value = `Beneficiary saved. Code: ${savedBeneficiary.beneficiary_code}`
     }
 }
 
@@ -76,13 +70,7 @@ async function updateEligibility(beneficiary, eligibility) {
     try {
         const result = await setBeneficiaryEligibility(beneficiary.beneficiary_id, eligibility)
         if (result.error) throw result.error
-        const updatedBeneficiary = { ...beneficiary, ...result.data }
-        beneficiaries.value = beneficiaries.value.map((item) =>
-            item.beneficiary_id === beneficiary.beneficiary_id ? updatedBeneficiary : item
-        )
-        if (selectedBeneficiary.value?.beneficiary_id === beneficiary.beneficiary_id) {
-            selectedBeneficiary.value = updatedBeneficiary
-        }
+        await fetchBeneficiaries()
     } catch (error) {
         console.error(`Unable to ${eligibility.toLowerCase()} beneficiary:`, error)
         errorMessage.value = error.message || 'Unable to update beneficiary eligibility.'
@@ -136,6 +124,7 @@ function formatCurrency(value) {
 
 function handleBeneficiaryChange(payload) {
     if (payload.eventType === 'UPDATE') {
+        fetchBeneficiaries()
         const updatedBeneficiary = payload.new
         beneficiaries.value = beneficiaries.value
             .filter((beneficiary) => !(
@@ -158,6 +147,15 @@ function handleBeneficiaryChange(payload) {
 }
 
 let beneficiariesChannel
+let beneficiarySearchTimer
+
+watch([searchQuery, selectedType], () => {
+    beneficiaryPage.value = 1
+    window.clearTimeout(beneficiarySearchTimer)
+    beneficiarySearchTimer = window.setTimeout(fetchBeneficiaries, 250)
+})
+
+watch(beneficiaryPage, fetchBeneficiaries)
 
 onMounted(() => {
     fetchBeneficiaries()
@@ -182,6 +180,10 @@ onUnmounted(() => {
             </div>
             <AdminTopActions />
         </div>
+        <p v-if="successMessage" role="status"
+            class="mt-3 rounded-lg border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-700">
+            {{ successMessage }}
+        </p>
         <div class="mt-4">
             <div class="bg-white p-2 rounded-md flex-row 2xl:flex  w-full gap-2 items-center justify-between">
                 <input v-model="searchQuery" type="search" placeholder="Search beneficiaries..."
@@ -209,7 +211,7 @@ onUnmounted(() => {
                 </div>
                 <div
                     class="flex items-center justify-between gap-4 p-2 rounded-md bg-white 2xl:w-fit w-full font-inter text-sm">
-                    <span class="text-sm text-gray-500">{{ filteredBeneficiaries.length }} Beneficiaries</span>
+                    <span class="text-sm text-gray-500">{{ beneficiaryCount }} Beneficiaries</span>
                     <button type="button" @click="fetchBeneficiaries" :disabled="isLoading"
                         aria-label="Reload beneficiaries" title="Reload beneficiaries"
                         class="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition hover:bg-gray-100 disabled:opacity-50">
@@ -222,12 +224,12 @@ onUnmounted(() => {
                     <thead class="bg-blue-700 text-white">
                         <tr>
                             <th class="p-3 font-semibold text-gray-50">Beneficiary Name</th>
-                            <th class="p-3 font-semibold text-gray-50">ID</th>
+                            <th class="p-3 font-semibold text-gray-50">Beneficiary Code</th>
                             <th class="p-3 font-semibold text-gray-50">Barangay</th>
                             <th class="p-3 font-semibold text-gray-50">Beneficiary Type</th>
                             <th class="p-3 font-semibold text-gray-50">Age</th>
                             <th class="p-3 font-semibold text-gray-50">Registered</th>
-                            <th class="p-3 font-semibold text-gray-50">Budget Status</th>
+                            <th class="p-3 font-semibold text-gray-50">Eligibility</th>
                             <th class="p-3 font-semibold text-gray-50 text-right">Remaining Budget</th>
                             <th class="p-3 font-semibold text-gray-50 text-right">Action</th>
                         </tr>
@@ -240,12 +242,12 @@ onUnmounted(() => {
                         <tr v-else-if="errorMessage">
                             <td colspan="9" class="p-6 text-center text-sm text-red-600">{{ errorMessage }}</td>
                         </tr>
-                        <tr v-else-if="filteredBeneficiaries.length === 0">
+                        <tr v-else-if="beneficiaries.length === 0">
                             <td colspan="9" class="p-6 text-center text-sm text-gray-500">
                                 {{ searchQuery ? 'No matching beneficiaries found.' : 'No beneficiaries yet.' }}
                             </td>
                         </tr>
-                        <tr v-for="beneficiary in paginatedBeneficiaries" :key="beneficiary.beneficiary_id"
+                        <tr v-for="beneficiary in beneficiaries" :key="beneficiary.beneficiary_id"
                             class="transition-colors odd:bg-white even:bg-gray-50 hover:bg-blue-50">
                             <td class="p-3 text-sm font-medium text-gray-700">{{ getFullName(beneficiary) }}</td>
                             <td class="p-3 text-sm text-gray-500">{{ beneficiary.beneficiary_code }}</td>
@@ -255,15 +257,20 @@ onUnmounted(() => {
                             <td class="whitespace-nowrap p-3 text-sm text-gray-500">{{
                                 formatDate(beneficiary.registration_date) }}</td>
                             <td class="p-3">
-    <span class="inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium"
-        :class="{
-            'bg-green-100 text-green-700': beneficiary.eligibility?.toLowerCase() === 'approved',
-            'bg-red-100 text-red-700': beneficiary.eligibility?.toLowerCase() === 'rejected',
-            'bg-amber-100 text-amber-700': !['approved', 'rejected'].includes(beneficiary.eligibility?.toLowerCase())
-        }">
-        {{ beneficiary.eligibility || '—' }}
-    </span>
-</td>
+                                <div class="flex flex-col items-start">
+                                    <span class="inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium"
+                                        :title="beneficiary.is_eligible ? '' : beneficiary.ineligible_reason"
+                                        :class="beneficiary.is_eligible
+                                            ? 'bg-green-100 text-green-700'
+                                            : 'bg-red-100 text-red-700'">
+                                        {{ beneficiary.is_eligible ? 'Eligible' : 'Not Eligible' }}
+                                    </span>
+                                    <span v-if="!beneficiary.is_eligible && beneficiary.ineligible_reason"
+                                        class="mt-1 text-[11px] text-red-600">
+                                        {{ beneficiary.ineligible_reason }}
+                                    </span>
+                                </div>
+                            </td>
                             <td class="whitespace-nowrap p-3 text-right text-sm font-medium text-gray-700">
                                 {{ formatCurrency(beneficiary.budget_remaining_amount) }}
                             </td>
@@ -299,13 +306,14 @@ onUnmounted(() => {
             </div>
         </div>
 
-        <TablePagination v-model="beneficiaryPage" :total-items="filteredBeneficiaries.length"
-            item-label="beneficiaries" aria-label="Beneficiaries pagination" class="rounded-lg bg-white px-3 py-3" />
+        <TablePagination v-model="beneficiaryPage" :total-items="beneficiaryCount"
+            :page-size="beneficiaryPageSize" item-label="beneficiaries"
+            aria-label="Beneficiaries pagination" class="rounded-lg bg-white px-3 py-3" />
     </section>
 
-    <Addnewbeneficiary :IsOpen="isModalOpen" @close="isModalOpen = false" @saved="fetchBeneficiaries" />
+    <Addnewbeneficiary :IsOpen="isModalOpen" @close="isModalOpen = false" @saved="handleBeneficiarySaved" />
     <Addnewbeneficiary :IsOpen="isEditModalOpen" :beneficiary="selectedBeneficiary" @close="closeEdit"
-        @saved="fetchBeneficiaries" />
+        @saved="handleBeneficiarySaved" />
     <div v-if="selectedBeneficiary && !isEditModalOpen"
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         @click.self="selectedBeneficiary = null">
@@ -314,7 +322,12 @@ onUnmounted(() => {
             <div class="flex items-start justify-between">
                 <div>
                     <h2 id="beneficiary-details-title" class="text-xl font-bold text-gray-800">Beneficiary Details</h2>
-                    <p class="mt-1 text-sm text-gray-500">{{ selectedBeneficiary.beneficiary_code }}</p>
+                    <label class="mt-2 block text-xs text-gray-500">
+                        Beneficiary code
+                        <input :value="selectedBeneficiary.beneficiary_code" readonly tabindex="-1"
+                            aria-disabled="true"
+                            class="mt-1 block w-full cursor-not-allowed rounded-lg border border-gray-200 bg-gray-100 p-2 text-sm text-slate-600 focus:outline-none focus:ring-0">
+                    </label>
                 </div>
                 <button type="button" aria-label="Close" @click="selectedBeneficiary = null"
                     class="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
@@ -347,8 +360,23 @@ onUnmounted(() => {
                     <dd class="mt-1 text-sm font-medium">{{ formatCurrency(selectedBeneficiary.budget_outstanding_amount) }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-gray-500">Eligibility</dt>
+                    <dt class="text-xs text-gray-500">Approval Status</dt>
                     <dd class="mt-1 text-sm font-medium">{{ selectedBeneficiary.eligibility || 'Pending' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-gray-500">Dispensing Eligibility</dt>
+                    <dd class="mt-1">
+                        <span class="inline-flex rounded-full px-2 py-1 text-xs font-medium"
+                            :class="selectedBeneficiary.is_eligible
+                                ? 'bg-green-100 text-green-700'
+                                : 'bg-red-100 text-red-700'">
+                            {{ selectedBeneficiary.is_eligible ? 'Eligible' : 'Not Eligible' }}
+                        </span>
+                        <span v-if="selectedBeneficiary.ineligible_reason"
+                            class="ml-2 text-xs text-red-600">
+                            {{ selectedBeneficiary.ineligible_reason }}
+                        </span>
+                    </dd>
                 </div>
                 <div>
                     <dt class="text-xs text-gray-500">Birth date</dt>

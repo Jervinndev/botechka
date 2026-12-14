@@ -116,35 +116,39 @@ export async function getMyBeneficiaryBudgetSummary() {
     }
 }
 
-export async function getBeneficiaries() {
-    try {
-        const { data, error } = await supabase
-            .from('beneficiaries')
-            .select('*')
-            .is('archived_at', null)
-            .order('created_at', { ascending: false })
+// Ipalit sa kasalukuyang getBeneficiaries sa services/Beneficiaries.js
+// Siguraduhing may import ng supabase sa taas ng file (nandoon na malamang):
+// import { supabase } from '../supabase/supabase'
 
-        if (error) throw error
-        const beneficiaries = data || []
-        const settings = await getBeneficiaryBudgetSettings()
-        const { year, totals } = await getCurrentYearDispensedTotals(
-            beneficiaries.map((beneficiary) => beneficiary.beneficiary_id)
-        )
+export async function getBeneficiaries({
+  search = '',
+  type = 'All',
+  page = 1,
+  pageSize = 10
+} = {}) {
+  const { data, error } = await supabase.rpc('get_beneficiaries_page', {
+    p_limit: pageSize,
+    p_offset: (page - 1) * pageSize,
+    p_search: search?.trim() || null,
+    p_type: type === 'All' ? null : type
+  })
 
-        return {
-            data: beneficiaries.map((beneficiary) => withBudgetSummary(
-                beneficiary,
-                totals.get(String(beneficiary.beneficiary_id)) || 0,
-                year,
-                Number(settings.annual_beneficiary_budget) || 20000,
-                Number(settings.budget_threshold) || 300
-            )),
-            error: null
-        }
-    } catch (error) {
-        console.error('Error in getBeneficiaries service:', error.message)
-        return { data: null, error }
-    }
+  if (error) return { data: [], count: 0, error }
+
+  return {
+    data: data?.rows ?? [],
+    count: data?.total ?? 0,
+    error: null
+  }
+}
+
+export async function getBeneficiaryDispensingEligibility(beneficiaryId) {
+    const { data, error } = await supabase.rpc('get_beneficiary_dispensing_eligibility', {
+        p_beneficiary_id: beneficiaryId
+    })
+
+    if (error) throw new Error(error.message)
+    return Array.isArray(data) ? data[0] || null : data
 }
 export async function getBeneficiaryCount() {
     const { data, error } = await supabase.rpc('get_beneficiary_count')
@@ -158,9 +162,11 @@ export async function getBeneficiaryCount() {
 
 export async function addBeneficiary(beneficiaryData) {
     try {
+        const payload = { ...beneficiaryData }
+        delete payload.beneficiary_code
         const { data, error } = await supabase
             .from('beneficiaries')
-            .insert([beneficiaryData])
+            .insert([payload])
             .select()
             .single()
 
@@ -174,9 +180,11 @@ export async function addBeneficiary(beneficiaryData) {
 
 export async function updateBeneficiary(beneficiaryId, beneficiaryData) {
     try {
+        const payload = { ...beneficiaryData }
+        delete payload.beneficiary_code
         const { data, error } = await supabase
             .from('beneficiaries')
-            .update(beneficiaryData)
+            .update(payload)
             .eq('beneficiary_id', beneficiaryId)
             .select()
             .single()

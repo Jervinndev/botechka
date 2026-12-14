@@ -1,4 +1,3 @@
-
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
@@ -15,15 +14,36 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'saved'])
 
+const MAX_CODE_ATTEMPTS = 3
+
 const isSaving = ref(false)
 const errorMessage = ref('')
 
 const form = reactive({})
 const age = computed(() => calculateAge(form.birth_date))
 
+// Gumagawa ng code na kapareho ng format ng database: BEN-XXXXXXXX
+function generateBeneficiaryCode() {
+  const bytes = new Uint8Array(4)
+  crypto.getRandomValues(bytes)
+
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase()
+
+  return `BEN-${hex}`
+}
+
+function isDuplicateCodeError(error) {
+  return (
+    error?.code === '23505' &&
+    String(error?.message || '').includes('beneficiaries_code_unique')
+  )
+}
+
 function resetForm() {
   Object.assign(form, {
-    beneficiary_code: '',
+    beneficiary_code: generateBeneficiaryCode(),
     beneficiary_type: 'Regular',
     first_name: '',
     middle_name: '',
@@ -49,9 +69,11 @@ watch(
 
     resetForm()
 
+    // Edit mode: ang totoong code ng beneficiary ang ipapakita
     if (beneficiary) {
       Object.assign(form, {
         ...beneficiary,
+        beneficiary_code: beneficiary.beneficiary_code || '',
         first_name: beneficiary.first_name || '',
         middle_name: beneficiary.middle_name || '',
         last_name: beneficiary.last_name || '',
@@ -72,17 +94,17 @@ async function saveBeneficiary() {
   const firstName = (form.first_name || '').trim()
   const lastName = (form.last_name || '').trim()
   const missingFields = []
+
   if (!firstName) missingFields.push('First name')
   if (!lastName) missingFields.push('Last name')
   if (!form.beneficiary_type) missingFields.push('Beneficiary type')
   if (!form.registration_date) missingFields.push('Registration date')
-  if (props.beneficiary && !(form.beneficiary_code || '').trim()) {
-    missingFields.push('Beneficiary code')
-  }
+
   if (missingFields.length) {
     errorMessage.value = `Please complete the required field${missingFields.length > 1 ? 's' : ''}: ${missingFields.join(', ')}.`
     return
   }
+
   if (form.birth_date && age.value === null) {
     errorMessage.value = 'Enter a valid birth date that is not in the future.'
     return
@@ -93,7 +115,6 @@ async function saveBeneficiary() {
 
   try {
     const payload = {
-      ...(props.beneficiary ? { beneficiary_code: form.beneficiary_code.trim() } : {}),
       beneficiary_type: form.beneficiary_type,
       first_name: firstName,
       middle_name: (form.middle_name || '').trim(),
@@ -107,12 +128,28 @@ async function saveBeneficiary() {
       barangay: (form.barangay || '').trim() || null
     }
 
-    const result = props.beneficiary
-      ? await updateBeneficiary(
-          props.beneficiary.beneficiary_id,
-          payload
-        )
-      : await addBeneficiary(payload)
+    let result
+
+    if (props.beneficiary) {
+      // Edit: hindi isinasama ang beneficiary_code, hindi ito puwedeng baguhin
+      result = await updateBeneficiary(
+        props.beneficiary.beneficiary_id,
+        payload
+      )
+    } else {
+      // Add: ipinapadala ang code na nakikita sa form.
+      // Kung may duplicate (napakabihira), gagawa ng bago at susubukan ulit.
+      payload.beneficiary_code = form.beneficiary_code
+
+      for (let attempt = 1; attempt <= MAX_CODE_ATTEMPTS; attempt++) {
+        result = await addBeneficiary(payload)
+
+        if (!isDuplicateCodeError(result.error)) break
+
+        form.beneficiary_code = generateBeneficiaryCode()
+        payload.beneficiary_code = form.beneficiary_code
+      }
+    }
 
     if (result.error) {
       throw result.error
@@ -145,7 +182,7 @@ async function saveBeneficiary() {
       class="fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-black/40 p-4"
     >
       <form
-            novalidate
+        novalidate
         @submit.prevent="saveBeneficiary"
         class="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 font-inter shadow-xl"
       >
@@ -237,20 +274,19 @@ async function saveBeneficiary() {
                 </select>
               </div>
 
+              <!-- Beneficiary code: automatic at hindi puwedeng i-edit -->
               <div class="grid gap-1">
                 <label class="font-inter text-sm font-medium text-[#404040]">
                   Beneficiary code
-                  <span v-if="props.beneficiary" aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
                 <input
-                  v-model.trim="form.beneficiary_code"
+                  :value="form.beneficiary_code"
                   type="text"
-                  :readonly="!props.beneficiary"
-                  :placeholder="props.beneficiary ? '' : 'Generated automatically when saved'"
-                  :required="Boolean(props.beneficiary)"
-                  class="w-full rounded-lg border border-gray-200 p-2 text-slate-600"
-                  :class="props.beneficiary ? 'bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-700' : 'bg-gray-100'"
+                  readonly
+                  tabindex="-1"
+                  aria-readonly="true"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-100 p-2 font-mono text-slate-600"
                 >
               </div>
 
