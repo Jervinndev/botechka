@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { Eye, X } from '@lucide/vue'
 import Requestbeneficiarymodal from '../../components/modals/Requestbeneficiarymodal.vue';
 import { cancelMedicineRequest, getMyMedicineRequests } from '../../services/MedicineRequests'
@@ -7,6 +7,8 @@ import BeneficiaryTopActions from '../../components/beneficiary/BeneficiaryTopAc
 import { useRoute } from 'vue-router'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate } from '../../utils/dates.js'
+import { supabase } from '../../supabase/supabase.js'
+import PickupInstructionsModal from '../../components/beneficiary/PickupInstructionsModal.vue'
 
 const Ismodalopen = ref(false)
 const route = useRoute()
@@ -17,6 +19,8 @@ const searchQuery = ref('')
 const activeStatus = ref('all')
 const cancellingRequestId = ref(null)
 const selectedRequest = ref(null)
+const instructionsRequest = ref(null)
+let requestChannel = null
 
 const pendingCount = computed(() => requests.value.filter(request => request.status === 'pending').length)
 const approvedCount = computed(() => requests.value.filter(request => request.status === 'approved').length)
@@ -117,13 +121,6 @@ function formatTime(date) {
     }).format(parsedDate)
 }
 
-function formatPickupTime(time) {
-    if (!time) return '—'
-    const [hourText, minuteText = '00'] = String(time).slice(0, 5).split(':')
-    const hour = Number(hourText)
-    return `${hour % 12 || 12}:${minuteText} ${hour >= 12 ? 'PM' : 'AM'}`
-}
-
 function statusClass(status) {
     return {
         pending: 'bg-amber-50 text-amber-700',
@@ -141,6 +138,20 @@ function handleRequestSaved() {
 onMounted(() => {
     Ismodalopen.value = Boolean(route.query.medicineId)
     loadRequests()
+    requestChannel = supabase
+        .channel('beneficiary-medicine-request-instructions')
+        .on('postgres_changes', {
+            event: '*',
+            schema: 'public',
+            table: 'medicine_requests'
+        }, loadRequests)
+        .subscribe()
+})
+
+onBeforeUnmount(() => {
+    if (requestChannel) {
+        void supabase.removeChannel(requestChannel)
+    }
 })
 </script>
 
@@ -280,18 +291,17 @@ onMounted(() => {
                                 <p v-if="request.rejection_reason" class="mt-1 max-w-xs text-[11px] text-red-600">
                                     Rejection reason: {{ request.rejection_reason }}
                                 </p>
-                                <p v-if="request.pickup_instructions" class="mt-1 max-w-xs text-[11px] text-blue-700">
-                                    Pickup: {{ request.pickup_instructions }}
-                                </p>
-                                <p v-if="request.pickup_date" class="mt-1 text-[11px] text-blue-700">
-                                    {{ formatDate(request.pickup_date) }} at {{ formatPickupTime(request.pickup_time) }}
-                                </p>
                             </td>
                             <td class="py-4 px-6 text-right">
                                 <div class="flex justify-end gap-2">
                                     <button type="button" @click="selectedRequest = request"
                                         class="rounded-lg border border-gray-300 p-1.5 text-gray-500 transition hover:bg-blue-50">
                                         <Eye :size="18" />
+                                    </button>
+                                    <button v-if="request.status === 'approved' && request.pickup_instructions"
+                                        type="button" @click="instructionsRequest = request"
+                                        class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
+                                        View Instructions
                                     </button>
                                     <button v-if="request.status === 'pending'" type="button" @click="cancelRequest(request)"
                                         :disabled="cancellingRequestId === request.request_id"
@@ -390,16 +400,6 @@ onMounted(() => {
                             {{ selectedRequest.dispensed_by_name || 'Not yet dispensed' }}
                         </dd>
                     </div>
-                    <div v-if="selectedRequest.pickup_date" class="sm:col-span-2">
-                        <dt class="text-[11px] font-medium text-gray-500">Pickup Schedule</dt>
-                        <dd class="mt-1 text-sm font-semibold text-blue-800">
-                            {{ formatDate(selectedRequest.pickup_date) }} at {{ formatPickupTime(selectedRequest.pickup_time) }}
-                        </dd>
-                    </div>
-                    <div v-if="selectedRequest.pickup_instructions" class="sm:col-span-2">
-                        <dt class="text-[11px] font-medium text-gray-500">Pickup Instructions</dt>
-                        <dd class="mt-1 whitespace-pre-line text-sm text-gray-800">{{ selectedRequest.pickup_instructions }}</dd>
-                    </div>
                     <div class="rounded-xl sm:col-span-2">
                         <dt class="text-[11px] font-medium text-gray-500">Total Value</dt>
                         <dd class="mt-1 text-lg font-bold text-blue-800">{{ formatCurrency(requestTotalValue(selectedRequest)) }}</dd>
@@ -408,6 +408,12 @@ onMounted(() => {
             </div>
         </section>
     </Transition>
+
+    <PickupInstructionsModal
+        :request="instructionsRequest"
+        :allow-acknowledge="false"
+        @close="instructionsRequest = null"
+    />
 
     <Requestbeneficiarymodal :IsOpen="Ismodalopen" :initial-medicine-id="String(route.query.medicineId || '')"
         @close="Ismodalopen = false" @saved="handleRequestSaved" />
