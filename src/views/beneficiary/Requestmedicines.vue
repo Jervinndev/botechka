@@ -117,6 +117,13 @@ function formatTime(date) {
     }).format(parsedDate)
 }
 
+function formatPickupTime(time) {
+    if (!time) return '—'
+    const [hourText, minuteText = '00'] = String(time).slice(0, 5).split(':')
+    const hour = Number(hourText)
+    return `${hour % 12 || 12}:${minuteText} ${hour >= 12 ? 'PM' : 'AM'}`
+}
+
 function statusClass(status) {
     return {
         pending: 'bg-amber-50 text-amber-700',
@@ -276,6 +283,9 @@ onMounted(() => {
                                 <p v-if="request.pickup_instructions" class="mt-1 max-w-xs text-[11px] text-blue-700">
                                     Pickup: {{ request.pickup_instructions }}
                                 </p>
+                                <p v-if="request.pickup_date" class="mt-1 text-[11px] text-blue-700">
+                                    {{ formatDate(request.pickup_date) }} at {{ formatPickupTime(request.pickup_time) }}
+                                </p>
                             </td>
                             <td class="py-4 px-6 text-right">
                                 <div class="flex justify-end gap-2">
@@ -356,7 +366,13 @@ onMounted(() => {
                                 </p>
                             </div>
                             <div class="text-right text-xs text-gray-600">
-                                <p>Quantity: <span class="font-semibold">{{ item.quantity }}</span></p>
+                                <p>Approved quantity: <span class="font-semibold">{{ item.approved_quantity ?? item.quantity }}</span></p>
+                                <p v-if="item.requested_quantity != null" class="mt-0.5">
+                                    Requested: <span class="font-semibold">{{ item.requested_quantity }}</span>
+                                </p>
+                                <p v-if="item.change_status && item.change_status !== 'unchanged'" class="mt-0.5 capitalize text-blue-700">
+                                    {{ item.change_status.replaceAll('_', ' ') }}
+                                </p>
                                 <p class="mt-0.5">Subtotal: <span class="font-semibold">{{ formatCurrency(requestItemSubtotal(item)) }}</span></p>
                             </div>
                         </div>
@@ -373,6 +389,16 @@ onMounted(() => {
                         <dd class="mt-1 text-sm text-gray-900">
                             {{ selectedRequest.dispensed_by_name || 'Not yet dispensed' }}
                         </dd>
+                    </div>
+                    <div v-if="selectedRequest.pickup_date" class="sm:col-span-2">
+                        <dt class="text-[11px] font-medium text-gray-500">Pickup Schedule</dt>
+                        <dd class="mt-1 text-sm font-semibold text-blue-800">
+                            {{ formatDate(selectedRequest.pickup_date) }} at {{ formatPickupTime(selectedRequest.pickup_time) }}
+                        </dd>
+                    </div>
+                    <div v-if="selectedRequest.pickup_instructions" class="sm:col-span-2">
+                        <dt class="text-[11px] font-medium text-gray-500">Pickup Instructions</dt>
+                        <dd class="mt-1 whitespace-pre-line text-sm text-gray-800">{{ selectedRequest.pickup_instructions }}</dd>
                     </div>
                     <div class="rounded-xl sm:col-span-2">
                         <dt class="text-[11px] font-medium text-gray-500">Total Value</dt>

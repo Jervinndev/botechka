@@ -14,6 +14,8 @@ const requestFields = `
     quantity,
     purpose,
     pickup_instructions,
+    pickup_date,
+    pickup_time,
     prescription_path,
     status,
     created_at,
@@ -22,11 +24,17 @@ const requestFields = `
     rejection_reason_code,
     rejection_reason_other,
     medicine_request_items (
+        request_item_id,
         medicine_id,
         medicine_name,
         medicine_dosage,
         medicine_unit,
         quantity,
+        requested_quantity,
+        approved_quantity,
+        change_status,
+        original_medicine_id,
+        original_medicine_name,
         unit_price
     )
 `
@@ -35,7 +43,12 @@ function withRequestItems(request) {
     return {
         ...request,
         items: request.medicine_request_items?.length
-            ? request.medicine_request_items
+            ? request.medicine_request_items.map((item) => ({
+                ...item,
+                quantity: item.approved_quantity ?? item.quantity,
+                requested_quantity: item.requested_quantity ?? item.quantity,
+                approved_quantity: item.approved_quantity ?? item.quantity
+            }))
             : [{
                 medicine_id: request.medicine_id,
                 medicine_name: request.medicine_name,
@@ -203,7 +216,10 @@ export async function updateMedicineRequestStatus(requestId, {
     status,
     rejectionReasonCode = null,
     rejectionReasonOther = null,
-    pickupInstructions = null
+    pickupInstructions = null,
+    pickupDate = null,
+    pickupTime = null,
+    items = null
 }) {
     if (!['approved', 'rejected'].includes(status)) {
         throw new Error('Choose a valid request status.')
@@ -214,7 +230,10 @@ export async function updateMedicineRequestStatus(requestId, {
         p_status: status,
         p_rejection_reason_code: rejectionReasonCode,
         p_rejection_reason_other: rejectionReasonOther,
-        p_pickup_instructions: pickupInstructions
+        p_pickup_instructions: pickupInstructions,
+        p_pickup_date: pickupDate,
+        p_pickup_time: pickupTime,
+        p_items: items
     })
     if (error) throw new Error(error.message)
 }
