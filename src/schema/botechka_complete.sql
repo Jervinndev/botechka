@@ -2693,6 +2693,8 @@ GRANT EXECUTE ON FUNCTION public.dispense_distribution_workflow(BIGINT, TIMESTAM
 REVOKE EXECUTE ON FUNCTION public.dispense_distribution(BIGINT, TIMESTAMPTZ, TEXT, JSONB, TEXT)
     FROM authenticated;
 
+DROP FUNCTION IF EXISTS public.return_distribution_items(BIGINT, JSONB);
+
 CREATE OR REPLACE FUNCTION public.return_distribution_items(
     p_distribution_transaction_id BIGINT,
     p_items JSONB
@@ -2715,6 +2717,10 @@ DECLARE
     v_credit NUMERIC(10,2);
     v_budget_credit NUMERIC(10,2);
     v_updated_count INTEGER;
+    v_beneficiary_id BIGINT;
+    v_refund_total NUMERIC(10,2) := 0;
+    v_legacy_limit NUMERIC(10,2);
+    v_legacy_used NUMERIC(10,2);
 BEGIN
     IF v_user_id IS NULL OR NOT public.is_current_user_staff() THEN
         RAISE EXCEPTION 'Only signed-in staff can verify returned medicines.';
@@ -2747,6 +2753,7 @@ BEGIN
         RAISE EXCEPTION 'This distribution cannot be returned.';
     END IF;
 
+    v_beneficiary_id := v_transaction.beneficiary_id;
     v_benefit_requester := v_transaction.benefit_requester_id;
     v_benefit_year := v_transaction.benefit_year;
     v_original_charge := v_transaction.benefit_charged_amount;
@@ -2827,6 +2834,7 @@ BEGIN
             END IF;
 
             v_budget_credit := v_credit;
+            v_refund_total := v_refund_total + v_credit;
             v_remaining_credit := v_remaining_credit - v_credit;
         END IF;
 
@@ -2853,6 +2861,35 @@ BEGIN
 
     IF v_seen_count <> v_item_count THEN
         RAISE EXCEPTION 'One or more selected items do not belong to this distribution.';
+    END IF;
+
+    IF v_refund_total > 0
+       AND v_benefit_year = EXTRACT(YEAR FROM timezone('Asia/Manila', clock_timestamp()))::INTEGER THEN
+        SELECT COALESCE(benefit.limit_amount, 20000),
+               COALESCE(benefit.used_amount, 0)
+          INTO v_legacy_limit, v_legacy_used
+          FROM public.beneficiary_annual_benefits AS benefit
+         WHERE benefit.requester_id = v_benefit_requester
+           AND benefit.benefit_year = v_benefit_year;
+
+        IF NOT FOUND THEN
+            SELECT COALESCE(beneficiary.annual_budget_amount, settings.annual_beneficiary_budget, 20000),
+                   COALESCE(beneficiary.budget_used_amount, 0)
+              INTO v_legacy_limit, v_legacy_used
+              FROM public.beneficiaries AS beneficiary
+              LEFT JOIN public.system_beneficiary_budget_settings AS settings
+                ON settings.singleton = TRUE
+             WHERE beneficiary.beneficiary_id = v_beneficiary_id;
+        END IF;
+
+        UPDATE public.beneficiaries
+           SET budget_year = v_benefit_year,
+               annual_budget_amount = v_legacy_limit,
+               budget_used_amount = GREATEST(v_legacy_used, 0),
+               budget_remaining_amount = GREATEST(v_legacy_limit - v_legacy_used, 0),
+               budget_outstanding_amount = GREATEST(v_legacy_used - v_legacy_limit, 0),
+               updated_at = NOW()
+         WHERE beneficiary_id = v_beneficiary_id;
     END IF;
 
     IF NOT EXISTS (
@@ -2983,6 +3020,8 @@ $$;
 REVOKE ALL ON FUNCTION public.void_distribution_with_benefit_credit(BIGINT) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.void_distribution_with_benefit_credit(BIGINT) TO authenticated;
 REVOKE EXECUTE ON FUNCTION public.void_distribution_transaction(BIGINT) FROM authenticated;
+
+NOTIFY pgrst, 'reload schema';
 
 
 -- ===== audit_trail.sql =====
