@@ -8,11 +8,13 @@ import {
 import {
   getAllMedicineRequests,
   getPrescriptionUrl,
+  getAvailableRequestMedicines,
   updateMedicineRequestStatus,
   markMedicineRequestReady
 } from '../../services/MedicineRequests'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import TablePagination from '../../components/TablePagination.vue'
+import ApprovalModal from '../../components/admin/ApprovalModal.vue'
 import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate } from '../../utils/dates.js'
@@ -36,6 +38,10 @@ const reviewStatus = ref('')
 const rejectionReasonCode = ref('')
 const rejectionReasonOther = ref('')
 const pickupInstructions = ref('')
+const approvalRequest = ref(null)
+const approvalPrescriptionUrl = ref('')
+const isLoadingApprovalPrescription = ref(false)
+const availableMedicines = ref([])
 const rejectionReasons = [
   'Incomplete or invalid prescription',
   'Request does not meet eligibility criteria',
@@ -88,6 +94,71 @@ async function setRequestStatus(request, status) {
   rejectionReasonCode.value = ''
   rejectionReasonOther.value = ''
   pickupInstructions.value = request.pickup_instructions || ''
+  if (status === 'approved') {
+    await openApprovalModal(request)
+  }
+}
+
+async function openApprovalModal(request) {
+  reviewTarget.value = null
+  approvalRequest.value = request
+  approvalPrescriptionUrl.value = ''
+  isLoadingApprovalPrescription.value = true
+  try {
+    if (request.prescription_path) {
+      approvalPrescriptionUrl.value = await getPrescriptionUrl(request.prescription_path)
+    }
+    availableMedicines.value = await getAvailableRequestMedicines()
+  } catch (error) {
+    console.error('Failed to prepare approval modal:', error)
+    errorMessage.value = error.message || 'Unable to load approval information.'
+  } finally {
+    isLoadingApprovalPrescription.value = false
+  }
+}
+
+async function approveRequest(payload) {
+  const request = approvalRequest.value
+  if (!request) return
+  if (!payload.pickupDate) {
+    errorMessage.value = 'Choose a pickup date.'
+    return
+  }
+  if (payload.pickupDate < new Date().toISOString().slice(0, 10)) {
+    errorMessage.value = 'Pickup date cannot be in the past.'
+    return
+  }
+
+  updatingRequestId.value = request.request_id
+  errorMessage.value = ''
+  statusMessage.value = ''
+  try {
+    await updateMedicineRequestStatus(request.request_id, {
+      status: 'approved',
+      pickupInstructions: payload.pickupInstructions,
+      pickupDate: payload.pickupDate,
+      pickupTime: payload.pickupTime,
+      items: payload.items.map((item) => ({
+        medicine_id: item.medicine_id,
+        medicine_name: item.medicine_name,
+        medicine_dosage: item.medicine_dosage,
+        medicine_unit: item.medicine_unit,
+        requested_quantity: item.requested_quantity,
+        approved_quantity: item.approved_quantity,
+        status: item.status,
+        original_medicine_id: item.original_medicine_id,
+        original_medicine_name: item.original_medicine_name
+      }))
+    })
+    statusMessage.value = `Request REQ-${String(request.request_id).padStart(4, '0')} was approved.`
+    approvalRequest.value = null
+    await loadRequests()
+  } catch (error) {
+    console.error('Failed to approve beneficiary request:', error)
+    errorMessage.value = error.message || 'Unable to approve this request.'
+  } finally {
+    updatingRequestId.value = null
+  }
 }
 
 async function saveRequestReview() {
@@ -505,4 +576,15 @@ onMounted(loadRequests)
       </div>
     </form>
   </div>
+
+  <ApprovalModal
+    :request="approvalRequest"
+    :prescription-url="approvalPrescriptionUrl"
+    :prescription-loading="isLoadingApprovalPrescription"
+    :available-medicines="availableMedicines"
+    :saving="updatingRequestId === approvalRequest?.request_id"
+    :error-message="errorMessage"
+    @close="approvalRequest = null"
+    @approve="approveRequest"
+  />
 </template>

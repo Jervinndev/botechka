@@ -1,5 +1,7 @@
 ALTER TABLE public.medicine_requests
     ADD COLUMN IF NOT EXISTS pickup_instructions TEXT,
+    ADD COLUMN IF NOT EXISTS pickup_date DATE,
+    ADD COLUMN IF NOT EXISTS pickup_time TIME,
     ADD COLUMN IF NOT EXISTS rejection_reason_code TEXT,
     ADD COLUMN IF NOT EXISTS rejection_reason_other TEXT,
     ADD COLUMN IF NOT EXISTS budget_reserved BOOLEAN NOT NULL DEFAULT FALSE,
@@ -24,6 +26,13 @@ CREATE TABLE IF NOT EXISTS public.medicine_request_items (
     unit_price NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (unit_price >= 0),
     UNIQUE (request_id, medicine_id)
 );
+
+ALTER TABLE public.medicine_request_items
+    ADD COLUMN IF NOT EXISTS requested_quantity INTEGER,
+    ADD COLUMN IF NOT EXISTS approved_quantity INTEGER,
+    ADD COLUMN IF NOT EXISTS change_status TEXT,
+    ADD COLUMN IF NOT EXISTS original_medicine_id UUID REFERENCES public.medicines(id) ON DELETE RESTRICT,
+    ADD COLUMN IF NOT EXISTS original_medicine_name TEXT;
 
 CREATE INDEX IF NOT EXISTS medicine_request_items_request_idx
     ON public.medicine_request_items (request_id);
