@@ -9,6 +9,8 @@ import { getMyMedicineRequests } from '../../services/MedicineRequests.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dates.js'
 import { supabase } from '../../supabase/supabase.js'
+import PickupInstructionsModal from '../../components/beneficiary/PickupInstructionsModal.vue'
+import { useApprovedInstructions } from '../../composable/useApprovedInstructions.js'
 
 const requests = ref([])
 const beneficiary = ref(null)
@@ -22,6 +24,23 @@ const dashboardRoot = ref(null)
 let gsapContext
 let distributionChannel = null
 let subscribedBeneficiaryId = null
+const {
+    queue: instructionQueue,
+    currentIndex: instructionIndex,
+    currentRequest: instructionRequest,
+    isOpen: isInstructionsOpen,
+    acknowledge: acknowledgeInstructions,
+    remindLater: remindInstructionsLater,
+    close: closeInstructions
+} = useApprovedInstructions()
+
+async function handleGotIt() {
+    try {
+        await acknowledgeInstructions()
+    } catch (error) {
+        console.error('Unable to acknowledge pickup instructions:', error)
+    }
+}
 
 const filteredHistory = computed(() => {
     const query = searchQuery.value.trim().toLowerCase()
@@ -408,6 +427,16 @@ onBeforeUnmount(() => {
         </div>
     </div>
     </main>
+    <PickupInstructionsModal
+        v-if="isInstructionsOpen"
+        :request="instructionRequest"
+        :queue-index="instructionIndex"
+        :queue-length="instructionQueue.length"
+        :allow-acknowledge="true"
+        @close="closeInstructions"
+        @remind-later="remindInstructionsLater"
+        @got-it="handleGotIt"
+    />
     <Requestbeneficiarymodal :IsOpen="isRequestModalOpen" @close="isRequestModalOpen = false"
         @saved="handleRequestSaved" />
 </template>

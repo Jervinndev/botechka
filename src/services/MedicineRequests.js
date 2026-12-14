@@ -16,6 +16,8 @@ const requestFields = `
     pickup_instructions,
     pickup_date,
     pickup_time,
+    approved_at,
+    instructions_seen_at,
     prescription_path,
     status,
     created_at,

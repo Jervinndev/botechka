@@ -477,6 +477,7 @@ BEGIN
     UPDATE public.medicine_requests
        SET status = p_status,
            reviewed_at = NOW(),
+           approved_at = CASE WHEN p_status = 'approved' THEN NOW() ELSE approved_at END,
            reviewed_by = v_user_id,
            rejection_reason_code = CASE WHEN p_status = 'rejected' THEN p_rejection_reason_code ELSE NULL END,
            rejection_reason_other = CASE WHEN p_status = 'rejected' AND p_rejection_reason_code = 'Others'

@@ -221,6 +221,7 @@ BEGIN
     UPDATE public.medicine_requests
        SET status = 'approved',
            reviewed_at = NOW(),
+           approved_at = NOW(),
            reviewed_by = v_user_id,
            rejection_reason_code = NULL,
            rejection_reason_other = NULL,
