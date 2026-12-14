@@ -94,6 +94,12 @@ const totalValueReceived = computed(() => selectedMedicines.value.reduce(
 const selectedBeneficiary = computed(() => beneficiaries.value.find(
     (beneficiary) => beneficiary.beneficiary_id === selectedBeneficiaryId.value
 ))
+const selectedBeneficiaryEligible = computed(() =>
+    Boolean(selectedBeneficiary.value?.is_eligible))
+const selectedBeneficiaryEligibilityReason = computed(() =>
+    selectedBeneficiary.value?.ineligible_reason || 'Not eligible')
+const isFormLocked = computed(() =>
+    !selectedBeneficiary.value || !selectedBeneficiaryEligible.value)
 const selectedBudgetRemaining = computed(() => Number(selectedBeneficiary.value?.budget_remaining_amount || 0))
 const selectedOutstanding = computed(() => Number(selectedBeneficiary.value?.budget_outstanding_amount || 0))
 const selectedBudgetThreshold = computed(() =>
@@ -202,6 +208,7 @@ function selectBeneficiary(beneficiary) {
     isBeneficiarySearchFocused.value = false
     IsmodalOpen.value = false
     activeMedicineRequest.value = null
+    selectedPurposeId.value = ''
     selectedMedicines.value = []
     fetchActiveRequestsForBeneficiary(beneficiary)
 }
@@ -218,6 +225,7 @@ function handleBeneficiarySearchInput() {
     selectedBeneficiaryId.value = ''
     isBeneficiarySearchFocused.value = true
     activeMedicineRequest.value = null
+    selectedPurposeId.value = ''
     selectedMedicines.value = []
     IsmodalOpen.value = false
 }
@@ -371,7 +379,7 @@ async function confirmReturnTransaction() {
 }
 
 async function fetchBeneficiaries(preselect = null) {
-    const result = await getBeneficiaries()
+    const result = await getBeneficiaries({ pageSize: 1000 })
     if (result.error) throw result.error
 
     beneficiaries.value = result.data || []
@@ -433,6 +441,10 @@ async function loadRequestForDispensing(requestId) {
         optionsError.value = !beneficiary
             ? 'The beneficiary account is not linked to an active beneficiary record.'
             : 'The approved request purpose is no longer available.'
+        return
+    }
+    if (!beneficiary.is_eligible) {
+        optionsError.value = `Beneficiary is not eligible: ${beneficiary.ineligible_reason || 'Not eligible'}`
         return
     }
 
@@ -552,6 +564,10 @@ async function prepareDispense() {
         alertMessage.value = 'Select a beneficiary, purpose, and at least one medicine before dispensing.'
         return
     }
+    if (selectedBeneficiary.value && !selectedBeneficiaryEligible.value) {
+        alertMessage.value = `Beneficiary is not eligible: ${selectedBeneficiaryEligibilityReason.value}`
+        return
+    }
 
     try {
         const currentMedicines = await getMedicines()
@@ -575,6 +591,11 @@ async function prepareDispense() {
 
 async function confirmDispense() {
     if (isDispensing.value) return
+    if (selectedBeneficiary.value && !selectedBeneficiaryEligible.value) {
+        isConfirmDispenseOpen.value = false
+        alertMessage.value = `Beneficiary is not eligible: ${selectedBeneficiaryEligibilityReason.value}`
+        return
+    }
 
     isDispensing.value = true
     alertMessage.value = ''
@@ -704,6 +725,10 @@ watch(() => route.query.requestId, (requestId) => {
                                 </li>
                             </ul>
                         </div>
+                        <p v-if="selectedBeneficiary && !selectedBeneficiaryEligible" role="alert"
+                            class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                            Not Eligible: {{ selectedBeneficiaryEligibilityReason }}
+                        </p>
                         
                         <p v-if="selectedBeneficiary && activeRequestsError" role="alert"
                             class="mt-2 text-xs text-red-700">{{ activeRequestsError }}</p>
@@ -742,7 +767,9 @@ watch(() => route.query.requestId, (requestId) => {
                         <label class="block text-sm font-medium text-gray-700">Approved Medicine Request</label>
                         <select :value="activeMedicineRequest?.request_id || ''"
                             @change="loadRequestForDispensing($event.target.value)"
-                            class="mt-2 w-full rounded-xl border border-black/10 bg-white p-2.5 text-sm text-gray-600 outline-none focus:border-blue-500">
+                            
+                            
+                            class="mt-2 w-full rounded-xl border border-black/10 p-2.5 text-sm text-gray-600 outline-none focus:border-blue-500">
                             <option value="">Direct dispensing (no request)</option>
                             <option v-for="request in dispensableRequests" :key="request.request_id"
                                 :value="request.request_id">
@@ -757,13 +784,18 @@ watch(() => route.query.requestId, (requestId) => {
                         <div class="flex justify-between items-center gap-2">
                             <h2 class="text-sm font-medium text-gray-700">Purpose (Ailment)</h2>
                             <button type="button" @click="Isaddpurposeopen = true"
-                                class="flex items-center justify-center gap-2 rounded-md bg-blue-700 p-2 px-4 text-sm text-white transition hover:bg-blue-800 whitespace-nowrap">
+                                :disabled="isFormLocked"
+                                :title="isFormLocked ? selectedBeneficiaryEligibilityReason : ''"
+                                :class="isFormLocked ? 'cursor-not-allowed bg-gray-200 opacity-60' : 'bg-blue-700 text-white hover:bg-blue-800'"
+                                class="flex items-center justify-center gap-2 rounded-md p-2 px-4 text-sm transition whitespace-nowrap">
                                 Add New Purpose
                             </button>
                         </div>
                         <div class="relative mt-3">
-                            <select v-model="selectedPurposeId" :disabled="isLoadingOptions"
-                                class="appearance-none w-full border border-black/10 rounded-xl p-2.5 pr-9 text-sm text-gray-600 outline-none focus:border-blue-500 bg-white">
+                            <select v-model="selectedPurposeId" :disabled="isLoadingOptions || isFormLocked"
+                                :title="isFormLocked ? selectedBeneficiaryEligibilityReason : ''"
+                                :class="isFormLocked ? 'cursor-not-allowed bg-gray-100 opacity-60' : 'bg-white'"
+                                class="appearance-none w-full border border-black/10 rounded-xl p-2.5 pr-9 text-sm text-gray-600 outline-none focus:border-blue-500">
                                 <option value="">Select Purpose</option>
                                 <option v-for="purpose in purposes" :key="purpose.purpose_id"
                                     :value="purpose.purpose_id">
@@ -781,16 +813,22 @@ watch(() => route.query.requestId, (requestId) => {
                         <div class="flex justify-between items-center gap-2">
                             <h2 class="text-sm font-medium text-gray-700">Medicines</h2>
                             <button type="button" @click="IsmodalOpen = true"
-                                :disabled="Boolean(activeMedicineRequest)"
-                                :class="{ 'cursor-not-allowed opacity-50': activeMedicineRequest }"
-                                class="flex items-center justify-center gap-2 rounded-md bg-blue-700 p-2 px-4 text-sm text-white transition hover:bg-blue-800 whitespace-nowrap">
+                                :disabled="isFormLocked || Boolean(activeMedicineRequest)"
+                                :title="isFormLocked ? selectedBeneficiaryEligibilityReason : ''"
+                                :class="(isFormLocked || activeMedicineRequest)
+                                    ? 'cursor-not-allowed bg-gray-200 opacity-60'
+                                    : 'bg-blue-700 text-white hover:bg-blue-800'"
+                                class="flex items-center justify-center gap-2 rounded-md p-2 px-4 text-sm transition whitespace-nowrap">
                                 Add Item
                             </button>
                         </div>
                         <button type="button" @click="IsmodalOpen = true"
-                            :disabled="Boolean(activeMedicineRequest)"
-                            :class="{ 'cursor-not-allowed opacity-50': activeMedicineRequest }"
-                            class="mt-3 flex w-full items-center justify-between rounded-xl border border-black/10 bg-white p-2.5 text-left text-sm text-gray-600 transition hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100">
+                            :disabled="isFormLocked || Boolean(activeMedicineRequest)"
+                            :title="isFormLocked ? selectedBeneficiaryEligibilityReason : ''"
+                            :class="(isFormLocked || activeMedicineRequest)
+                                ? 'cursor-not-allowed bg-gray-100 opacity-60'
+                                : 'bg-white hover:border-blue-500'"
+                            class="mt-3 flex w-full items-center justify-between rounded-xl border border-black/10 p-2.5 text-left text-sm text-gray-600 transition focus:outline-none focus:ring-2 focus:ring-blue-100">
                             <span>{{ selectedMedicines.length ? `${selectedMedicines.length} medicine(s) selected` :
                                 'Select Medicine' }}</span>
                             <ChevronDown :size="15" class="text-gray-400" />
@@ -869,7 +907,12 @@ watch(() => route.query.requestId, (requestId) => {
                         </button>
 
                         <button type="button" @click="prepareDispense"
-                            class="flex items-center justify-center gap-2 rounded-md bg-blue-700 px-4 py-2 text-sm text-white transition hover:bg-blue-800">Dispense
+                            :disabled="isFormLocked"
+                            :title="isFormLocked ? selectedBeneficiaryEligibilityReason : ''"
+                            :class="isFormLocked
+                                ? 'cursor-not-allowed bg-gray-200 text-gray-500 opacity-60'
+                                : 'bg-blue-700 text-white hover:bg-blue-800'"
+                            class="flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm transition">Dispense
                         </button>
                     </div>
                 </div>
@@ -895,15 +938,17 @@ watch(() => route.query.requestId, (requestId) => {
                         <div v-if="selectedBeneficiary"
                             class="border-t border-gray-100 py-3 text-xs">
                             <div class="flex justify-between gap-3">
-                                <span class="text-gray-500">Budget status</span>
-                                <span class="font-semibold" :class="selectedBeneficiary.eligibility === 'Not Eligible'
-                                    ? 'text-red-700'
-                                    : selectedBeneficiary.eligibility === 'Low Budget'
-                                        ? 'text-amber-700'
-                                        : 'text-emerald-700'">
-                                    {{ selectedBeneficiary.eligibility }}
+                                <span class="text-gray-500">Eligibility</span>
+                                <span class="font-semibold" :class="selectedBeneficiaryEligible
+                                    ? 'text-emerald-700'
+                                    : 'text-red-700'">
+                                    {{ selectedBeneficiaryEligible ? 'Eligible' : 'Not Eligible' }}
                                 </span>
                             </div>
+                            <p v-if="!selectedBeneficiaryEligible"
+                                class="mt-1 text-right text-xs text-red-600">
+                                {{ selectedBeneficiaryEligibilityReason }}
+                            </p>
                             <div class="mt-2 flex justify-between gap-3">
                                 <span class="text-gray-500">Remaining budget</span>
                                 <span class="font-semibold text-gray-800">{{ formatCurrency(selectedBudgetRemaining) }}</span>
