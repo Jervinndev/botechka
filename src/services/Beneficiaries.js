@@ -1,6 +1,12 @@
 import { supabase } from '../supabase/supabase.js'
 import { getBeneficiaryBudgetSettings } from './BeneficiaryBudget.js'
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/* -------------------------------------------------------------------------
+ * Budget helpers
+ * ---------------------------------------------------------------------- */
+
 export async function getCurrentYearDispensedTotals(beneficiaryIds = []) {
     const year = Number(new Intl.DateTimeFormat('en-US', {
         timeZone: 'Asia/Manila',
@@ -116,30 +122,30 @@ export async function getMyBeneficiaryBudgetSummary() {
     }
 }
 
-// Ipalit sa kasalukuyang getBeneficiaries sa services/Beneficiaries.js
-// Siguraduhing may import ng supabase sa taas ng file (nandoon na malamang):
-// import { supabase } from '../supabase/supabase'
+/* -------------------------------------------------------------------------
+ * Read
+ * ---------------------------------------------------------------------- */
 
 export async function getBeneficiaries({
-  search = '',
-  type = 'All',
-  page = 1,
-  pageSize = 10
+    search = '',
+    type = 'All',
+    page = 1,
+    pageSize = 10
 } = {}) {
-  const { data, error } = await supabase.rpc('get_beneficiaries_page', {
-    p_limit: pageSize,
-    p_offset: (page - 1) * pageSize,
-    p_search: search?.trim() || null,
-    p_type: type === 'All' ? null : type
-  })
+    const { data, error } = await supabase.rpc('get_beneficiaries_page', {
+        p_limit: pageSize,
+        p_offset: (page - 1) * pageSize,
+        p_search: search?.trim() || null,
+        p_type: type === 'All' ? null : type
+    })
 
-  if (error) return { data: [], count: 0, error }
+    if (error) return { data: [], count: 0, error }
 
-  return {
-    data: data?.rows ?? [],
-    count: data?.total ?? 0,
-    error: null
-  }
+    return {
+        data: data?.rows ?? [],
+        count: data?.total ?? 0,
+        error: null
+    }
 }
 
 export async function getBeneficiaryDispensingEligibility(beneficiaryId) {
@@ -150,6 +156,7 @@ export async function getBeneficiaryDispensingEligibility(beneficiaryId) {
     if (error) throw new Error(error.message)
     return Array.isArray(data) ? data[0] || null : data
 }
+
 export async function getBeneficiaryCount() {
     const { data, error } = await supabase.rpc('get_beneficiary_count')
 
@@ -160,7 +167,53 @@ export async function getBeneficiaryCount() {
     return { count: data, error: null }
 }
 
+/* -------------------------------------------------------------------------
+ * Create / update (beneficiary + login account)
+ * ---------------------------------------------------------------------- */
+
 export async function addBeneficiary(beneficiaryData) {
+    try {
+        const payload = { ...beneficiaryData }
+        delete payload.beneficiary_code
+        const email = String(payload.email || '').trim().toLowerCase()
+        const password = String(payload.password || '')
+
+        if (!email || !EMAIL_PATTERN.test(email)) {
+            throw new Error('Enter a valid beneficiary email address.')
+        }
+        if (password.length < 8) {
+            throw new Error('Password must be at least 8 characters.')
+        }
+        if (payload.password_confirmation !== undefined
+            && password !== payload.password_confirmation) {
+            throw new Error('Passwords do not match.')
+        }
+
+        // The account credentials travel as top-level fields, not inside the
+        // beneficiary record.
+        delete payload.email
+        delete payload.password
+        delete payload.password_confirmation
+
+        const { data, error } = await supabase.functions.invoke('manage-accounts', {
+            body: { action: 'create_beneficiary', email, password, beneficiary: payload }
+        })
+        if (error) throw error
+        if (data?.error) throw new Error(data.error)
+
+        return {
+            data: data?.beneficiary,
+            temporaryPassword: data?.temporaryPassword || null,
+            accountEmail: data?.accountEmail || email,
+            error: null
+        }
+    } catch (error) {
+        console.error('Error in addBeneficiary service:', error.message)
+        return { data: null, temporaryPassword: null, accountEmail: null, error }
+    }
+}
+
+export async function addBeneficiaryRecordOnly(beneficiaryData) {
     try {
         const payload = { ...beneficiaryData }
         delete payload.beneficiary_code
@@ -173,7 +226,7 @@ export async function addBeneficiary(beneficiaryData) {
         if (error) throw error
         return { data, error: null }
     } catch (error) {
-        console.error('Error in addBeneficiary service:', error.message)
+        console.error('Error in addBeneficiaryRecordOnly service:', error.message)
         return { data: null, error }
     }
 }
@@ -182,13 +235,65 @@ export async function updateBeneficiary(beneficiaryId, beneficiaryData) {
     try {
         const payload = { ...beneficiaryData }
         delete payload.beneficiary_code
+        const email = String(payload.email || '').trim().toLowerCase()
+        const password = String(payload.password || '')
+
+        if (email && !EMAIL_PATTERN.test(email)) {
+            throw new Error('Enter a valid beneficiary email address.')
+        }
+        if (password && password.length < 8) {
+            throw new Error('Password must be at least 8 characters.')
+        }
+        if (payload.password_confirmation !== undefined
+            && payload.password_confirmation !== password) {
+            throw new Error('Passwords do not match.')
+        }
+
+        const beneficiaryPayload = { ...payload }
+        delete beneficiaryPayload.email
+        delete beneficiaryPayload.password
+        delete beneficiaryPayload.password_confirmation
+
+        // Never let an edit form overwrite verification data.
+        delete beneficiaryPayload.verification_status
+        delete beneficiaryPayload.verified_at
+        delete beneficiaryPayload.verified_by
+
+        if (email) {
+            const { data: accountData, error: accountError } =
+                await supabase.functions.invoke('manage-accounts', {
+                    body: {
+                        action: 'update_beneficiary_account',
+                        beneficiaryId,
+                        email,
+                        password,
+                        beneficiary: beneficiaryPayload,
+                        firstName: beneficiaryPayload.first_name,
+                        middleName: beneficiaryPayload.middle_name,
+                        lastName: beneficiaryPayload.last_name,
+                        contactNumber: beneficiaryPayload.contact_number,
+                        barangay: beneficiaryPayload.barangay
+                    }
+                })
+            if (accountError) throw accountError
+            if (accountData?.error) throw new Error(accountData.error)
+
+            const { data, error } = await supabase
+                .from('beneficiaries')
+                .select('*')
+                .eq('beneficiary_id', beneficiaryId)
+                .single()
+            if (error) throw error
+            return { data, error: null }
+        }
+
+        // No email entered: update the beneficiary record only.
         const { data, error } = await supabase
             .from('beneficiaries')
-            .update(payload)
+            .update(beneficiaryPayload)
             .eq('beneficiary_id', beneficiaryId)
             .select()
             .single()
-
         if (error) throw error
         return { data, error: null }
     } catch (error) {
@@ -196,6 +301,51 @@ export async function updateBeneficiary(beneficiaryId, beneficiaryData) {
         return { data: null, error }
     }
 }
+
+export async function resetBeneficiaryPassword(beneficiaryId) {
+    try {
+        const { data, error } = await supabase.functions.invoke('manage-accounts', {
+            body: { action: 'reset_beneficiary_password', beneficiaryId }
+        })
+        if (error) throw error
+        if (data?.error) throw new Error(data.error)
+        return { temporaryPassword: data?.temporaryPassword || null, error: null }
+    } catch (error) {
+        console.error('Error resetting beneficiary password:', error.message)
+        return { temporaryPassword: null, error }
+    }
+}
+
+/* -------------------------------------------------------------------------
+ * Verification (separate from eligibility)
+ * ---------------------------------------------------------------------- */
+
+export async function setBeneficiaryVerification(beneficiaryId, verificationStatus) {
+    if (!['verified', 'not_verified'].includes(verificationStatus)) {
+        return { data: null, error: new Error('Unsupported verification status.') }
+    }
+
+    try {
+        const { data, error } = await supabase.rpc('set_beneficiary_verification', {
+            p_beneficiary_id: beneficiaryId,
+            p_status: verificationStatus
+        })
+        if (error) throw error
+
+        const row = Array.isArray(data) ? data[0] : data
+        if (!row || row.verification_status !== verificationStatus) {
+            throw new Error('Verification was not saved. Please try again.')
+        }
+        return { data: row, error: null }
+    } catch (error) {
+        console.error('Error updating beneficiary verification:', error.message)
+        return { data: null, error }
+    }
+}
+
+/* -------------------------------------------------------------------------
+ * Eligibility / delete
+ * ---------------------------------------------------------------------- */
 
 export async function setBeneficiaryEligibility(beneficiaryId, eligibility) {
     if (!['Pending', 'Approved', 'Rejected'].includes(eligibility)) {
