@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { X } from '@lucide/vue'
+import { Eye, EyeOff, X } from '@lucide/vue'
 import { addBeneficiary, updateBeneficiary } from '../../services/Beneficiaries'
 import { calculateAge, getLocalDateString } from '../../utils/dates'
 
@@ -18,9 +18,16 @@ const MAX_CODE_ATTEMPTS = 3
 
 const isSaving = ref(false)
 const errorMessage = ref('')
+const showPassword = ref(false)
+const showConfirmPassword = ref(false)
 
 const form = reactive({})
 const age = computed(() => calculateAge(form.birth_date))
+
+// Required lang ang email/password sa Add, o sa Edit ng beneficiary na wala pang account.
+const needsCredentials = computed(
+  () => !props.beneficiary || !props.beneficiary.account_user_id
+)
 
 // Gumagawa ng code na kapareho ng format ng database: BEN-XXXXXXXX
 function generateBeneficiaryCode() {
@@ -41,6 +48,15 @@ function isDuplicateCodeError(error) {
   )
 }
 
+function generatePassword() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+  const bytes = crypto.getRandomValues(new Uint8Array(12))
+  form.password = `Bt!${Array.from(bytes, byte => alphabet[byte % alphabet.length]).join('')}`
+  form.password_confirmation = form.password
+  showPassword.value = true
+  showConfirmPassword.value = true
+}
+
 function resetForm() {
   Object.assign(form, {
     beneficiary_code: generateBeneficiaryCode(),
@@ -56,18 +72,27 @@ function resetForm() {
     barangay: '',
     registration_date: getLocalDateString(),
     status: 'Active',
-    eligibility: 'Pending'
+    eligibility: 'Pending',
+    email: '',
+    password: '',
+    password_confirmation: ''
   })
 
+  showPassword.value = false
+  showConfirmPassword.value = false
   errorMessage.value = ''
 }
 
+// Nakatingin lang sa pagbukas at sa beneficiary_id, para hindi mabura ang tina-type
+// kapag may silent refresh sa listahan.
 watch(
-  () => [props.IsOpen, props.beneficiary],
-  ([isOpen, beneficiary]) => {
+  () => [props.IsOpen, props.beneficiary?.beneficiary_id],
+  ([isOpen]) => {
     if (!isOpen) return
 
     resetForm()
+
+    const beneficiary = props.beneficiary
 
     // Edit mode: ang totoong code ng beneficiary ang ipapakita
     if (beneficiary) {
@@ -84,7 +109,10 @@ watch(
         address: beneficiary.address || '',
         barangay: beneficiary.barangay || '',
         registration_date:
-          beneficiary.registration_date || getLocalDateString()
+          beneficiary.registration_date || getLocalDateString(),
+        email: beneficiary.account_email || '',
+        password: '',
+        password_confirmation: ''
       })
     }
   }
@@ -99,6 +127,8 @@ async function saveBeneficiary() {
   if (!lastName) missingFields.push('Last name')
   if (!form.beneficiary_type) missingFields.push('Beneficiary type')
   if (!form.registration_date) missingFields.push('Registration date')
+  if (needsCredentials.value && !String(form.email || '').trim()) missingFields.push('Email')
+  if (needsCredentials.value && !String(form.password || '')) missingFields.push('Password')
 
   if (missingFields.length) {
     errorMessage.value = `Please complete the required field${missingFields.length > 1 ? 's' : ''}: ${missingFields.join(', ')}.`
@@ -107,6 +137,20 @@ async function saveBeneficiary() {
 
   if (form.birth_date && age.value === null) {
     errorMessage.value = 'Enter a valid birth date that is not in the future.'
+    return
+  }
+
+  const email = String(form.email || '').trim().toLowerCase()
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errorMessage.value = 'Enter a valid email address.'
+    return
+  }
+  if (String(form.password || '').length > 0 && form.password.length < 8) {
+    errorMessage.value = 'Password must be at least 8 characters.'
+    return
+  }
+  if (form.password !== form.password_confirmation) {
+    errorMessage.value = 'Passwords do not match.'
     return
   }
 
@@ -125,7 +169,10 @@ async function saveBeneficiary() {
       registration_date: form.registration_date,
       contact_number: (form.contact_number || '').trim() || null,
       address: (form.address || '').trim() || null,
-      barangay: (form.barangay || '').trim() || null
+      barangay: (form.barangay || '').trim() || null,
+      email,
+      password: form.password || '',
+      password_confirmation: form.password_confirmation || ''
     }
 
     let result
@@ -155,7 +202,11 @@ async function saveBeneficiary() {
       throw result.error
     }
 
-    emit('saved', result.data)
+    emit('saved', {
+      ...result.data,
+      temporaryPassword: result.temporaryPassword || null,
+      account_email: result.accountEmail || email
+    })
     emit('close')
   } catch (error) {
     console.error('Error saving beneficiary:', error)
@@ -169,23 +220,12 @@ async function saveBeneficiary() {
 </script>
 
 <template>
-  <Transition
-    enter-active-class="transition duration-200 ease-out"
-    enter-from-class="opacity-0 -translate-y-2"
-    enter-to-class="opacity-100 translate-y-0"
-    leave-active-class="transition duration-150 ease-in"
-    leave-from-class="opacity-100 translate-y-0"
-    leave-to-class="opacity-0 -translate-y-2"
-  >
-    <section
-      v-if="IsOpen"
-      class="fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-black/40 p-4"
-    >
-      <form
-        novalidate
-        @submit.prevent="saveBeneficiary"
-        class="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 font-inter shadow-xl"
-      >
+  <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0 -translate-y-2"
+    enter-to-class="opacity-100 translate-y-0" leave-active-class="transition duration-150 ease-in"
+    leave-from-class="opacity-100 translate-y-0" leave-to-class="opacity-0 -translate-y-2">
+    <section v-if="IsOpen" class="fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-black/40 p-4">
+      <form novalidate @submit.prevent="saveBeneficiary"
+        class="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 font-inter shadow-xl">
         <!-- Header -->
         <div class="flex items-start justify-between">
           <div>
@@ -198,12 +238,8 @@ async function saveBeneficiary() {
             </p>
           </div>
 
-          <button
-            type="button"
-            aria-label="Close"
-            class="text-gray-400 transition hover:text-[#404040]"
-            @click="emit('close')"
-          >
+          <button type="button" aria-label="Close" class="text-gray-400 transition hover:text-[#404040]"
+            @click="emit('close')">
             <X :size="22" />
           </button>
         </div>
@@ -222,13 +258,8 @@ async function saveBeneficiary() {
                   First name <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
-                <input
-                  v-model="form.first_name"
-                  type="text"
-                  placeholder="e.g. Juan"
-                  required
-                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <input v-model="form.first_name" type="text" placeholder="e.g. Juan" required
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
               </div>
 
               <div class="grid gap-1">
@@ -236,12 +267,8 @@ async function saveBeneficiary() {
                   Middle name
                 </label>
 
-                <input
-                  v-model="form.middle_name"
-                  type="text"
-                  placeholder="Middle name"
-                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <input v-model="form.middle_name" type="text" placeholder="Middle name"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
               </div>
 
               <div class="grid gap-1">
@@ -249,13 +276,8 @@ async function saveBeneficiary() {
                   Last name <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
-                <input
-                  v-model="form.last_name"
-                  type="text"
-                  placeholder="e.g. Dela Cruz"
-                  required
-                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <input v-model="form.last_name" type="text" placeholder="e.g. Dela Cruz" required
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
               </div>
 
               <div class="grid gap-1">
@@ -263,10 +285,8 @@ async function saveBeneficiary() {
                   Suffix
                 </label>
 
-                <select
-                  v-model="form.suffix"
-                  class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <select v-model="form.suffix"
+                  class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
                   <option value="">None</option>
                   <option>Jr.</option>
                   <option>Sr.</option>
@@ -280,14 +300,8 @@ async function saveBeneficiary() {
                   Beneficiary code
                 </label>
 
-                <input
-                  :value="form.beneficiary_code"
-                  type="text"
-                  readonly
-                  tabindex="-1"
-                  aria-readonly="true"
-                  class="w-full rounded-lg border border-gray-200 bg-gray-100 p-2 font-mono text-slate-600"
-                >
+                <input :value="form.beneficiary_code" type="text" readonly tabindex="-1" aria-readonly="true"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-100 p-2 font-mono text-slate-600">
               </div>
 
               <div class="grid gap-1">
@@ -295,11 +309,8 @@ async function saveBeneficiary() {
                   Beneficiary type <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
-                <select
-                  v-model="form.beneficiary_type"
-                  required
-                  class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <select v-model="form.beneficiary_type" required
+                  class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
                   <option>Regular</option>
                   <option>Senior</option>
                   <option>PWD</option>
@@ -321,10 +332,8 @@ async function saveBeneficiary() {
                   Sex
                 </label>
 
-                <select
-                  v-model="form.sex"
-                  class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <select v-model="form.sex"
+                  class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
                   <option value="">Select sex</option>
                   <option>Male</option>
                   <option>Female</option>
@@ -336,11 +345,8 @@ async function saveBeneficiary() {
                   Birth date
                 </label>
 
-                <input
-                  v-model="form.birth_date"
-                  type="date"
-                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <input v-model="form.birth_date" type="date"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
               </div>
 
               <div class="grid gap-1">
@@ -348,13 +354,8 @@ async function saveBeneficiary() {
                   Age
                 </label>
 
-                <input
-                  :value="age ?? ''"
-                  type="number"
-                  readonly
-                  placeholder="—"
-                  class="w-full rounded-lg border border-gray-200 bg-gray-100 p-2 text-slate-600"
-                >
+                <input :value="age ?? ''" type="number" readonly placeholder="—"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-100 p-2 text-slate-600">
               </div>
 
               <div class="grid gap-1">
@@ -362,12 +363,8 @@ async function saveBeneficiary() {
                   Registration date <span aria-hidden="true" class="text-red-500">*</span>
                 </label>
 
-                <input
-                  v-model="form.registration_date"
-                  type="date"
-                  required
-                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <input v-model="form.registration_date" type="date" required
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
               </div>
             </div>
           </section>
@@ -384,12 +381,8 @@ async function saveBeneficiary() {
                   Address
                 </label>
 
-                <textarea
-                  v-model="form.address"
-                  rows="2"
-                  placeholder="House number, street, and subdivision"
-                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                ></textarea>
+                <textarea v-model="form.address" rows="2" placeholder="House number, street, and subdivision"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"></textarea>
               </div>
             </div>
 
@@ -399,12 +392,8 @@ async function saveBeneficiary() {
                   Barangay
                 </label>
 
-                <input
-                  v-model="form.barangay"
-                  type="text"
-                  placeholder="Barangay"
-                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <input v-model="form.barangay" type="text" placeholder="Barangay"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
               </div>
 
               <div class="grid gap-1">
@@ -412,45 +401,91 @@ async function saveBeneficiary() {
                   Contact number
                 </label>
 
-                <input
-                  v-model="form.contact_number"
-                  type="tel"
-                  placeholder="e.g. 09XXXXXXXXX"
-                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                >
+                <input v-model="form.contact_number" type="tel" placeholder="e.g. 09XXXXXXXXX"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
               </div>
             </div>
+          </section>
+
+          <!-- Account Credentials -->
+          <section class="grid gap-2 border-t border-gray-100 pt-5">
+            <h2 class="font-inter text-lg font-semibold text-[#404040]">
+              Account Credentials
+            </h2>
+
+            <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div class="grid gap-1 sm:col-span-2">
+                <label class="font-inter text-sm font-medium text-[#404040]">
+                  Email
+                  <span v-if="needsCredentials" aria-hidden="true" class="text-red-500">*</span>
+                </label>
+                <input v-model="form.email" type="email" autocomplete="username" placeholder="beneficiary@example.com"
+                  :required="needsCredentials"
+                  class="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
+              </div>
+
+              <div class="grid gap-1">
+                <label class="font-inter text-sm font-medium text-[#404040]">
+                  Password
+                  <span v-if="needsCredentials" aria-hidden="true" class="text-red-500">*</span>
+                </label>
+                <div class="flex">
+                  <input v-model="form.password" :type="showPassword ? 'text' : 'password'" autocomplete="new-password"
+                    :required="needsCredentials"
+                    :placeholder="needsCredentials ? 'Minimum 8 characters' : 'Leave blank to keep current password'"
+                    class="w-full rounded-l-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
+                  <button type="button" :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                    :title="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword"
+                    class="flex items-center rounded-r-lg border border-l-0 border-gray-200 px-3 text-gray-500 transition hover:bg-gray-50 hover:text-gray-700">
+                    <EyeOff v-if="showPassword" :size="18" />
+                    <Eye v-else :size="18" />
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid gap-1">
+                <label class="font-inter text-sm font-medium text-[#404040]">
+                  Confirm password
+                  <span v-if="needsCredentials" aria-hidden="true" class="text-red-500">*</span>
+                </label>
+                <div class="flex">
+                  <input v-model="form.password_confirmation" :type="showConfirmPassword ? 'text' : 'password'"
+                    autocomplete="new-password" :required="needsCredentials" placeholder="Re-enter password"
+                    class="w-full rounded-l-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700">
+                  <button type="button" :aria-label="showConfirmPassword ? 'Hide password' : 'Show password'"
+                    :title="showConfirmPassword ? 'Hide password' : 'Show password'"
+                    @click="showConfirmPassword = !showConfirmPassword"
+                    class="flex items-center rounded-r-lg border border-l-0 border-gray-200 px-3 text-gray-500 transition hover:bg-gray-50 hover:text-gray-700">
+                    <EyeOff v-if="showConfirmPassword" :size="18" />
+                    <Eye v-else :size="18" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button v-if="needsCredentials" type="button" @click="generatePassword"
+              class="mt-1 w-fit rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">
+              Generate password
+            </button>
           </section>
 
         </div>
 
         <!-- Error Message -->
-        <p
-          v-if="errorMessage"
-          role="alert"
-          class="mt-4 text-sm text-red-600"
-        >
+        <p v-if="errorMessage" role="alert" class="mt-4 text-sm text-red-600">
           {{ errorMessage }}
         </p>
 
         <!-- Footer -->
-        <div
-          class="mt-6 flex flex-col-reverse justify-end gap-3 border-t border-gray-100 pt-4 sm:flex-row"
-        >
-          <button
-            type="button"
-            :disabled="isSaving"
+        <div class="mt-6 flex flex-col-reverse justify-end gap-3 border-t border-gray-100 pt-4 sm:flex-row">
+          <button type="button" :disabled="isSaving"
             class="rounded-lg border border-gray-200 px-5 py-2.5 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
-            @click="emit('close')"
-          >
+            @click="emit('close')">
             Cancel
           </button>
 
-          <button
-            type="submit"
-            :disabled="isSaving"
-            class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <button type="submit" :disabled="isSaving"
+            class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
             {{
               isSaving
                 ? 'Saving...'
