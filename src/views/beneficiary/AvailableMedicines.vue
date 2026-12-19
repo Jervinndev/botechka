@@ -111,6 +111,9 @@ onMounted(loadMedicines)
                     </div>
                     <div class="min-w-0">
                         <h3 class="text-sm font-bold leading-snug text-gray-900">{{ medicine.medicine_name }}</h3>
+                        <p v-if="medicine.brand_name" class="mt-0.5 text-xs font-semibold text-gray-600">
+                            {{ medicine.brand_name }}
+                        </p>
                         <p class="mt-1 text-xs text-gray-500">{{ medicine.category || 'Uncategorized' }}</p>
                         <p class="mt-0.5 text-[11px] text-gray-400">{{ medicine.dosage }} · {{ medicine.unit }}</p>
                     </div>
