@@ -9,12 +9,14 @@ import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate } from '../../utils/dates.js'
 import { supabase } from '../../supabase/supabase.js'
 import PickupInstructionsModal from '../../components/beneficiary/PickupInstructionsModal.vue'
+import { getBeneficiaryDispensingEligibility } from '../../services/Beneficiaries.js'
 
 const Ismodalopen = ref(false)
 const route = useRoute()
 const requests = ref([])
 const loading = ref(true)
 const errorMessage = ref('')
+const requestNotice = ref({ message: '', date: '' })
 const searchQuery = ref('')
 const activeStatus = ref('all')
 const cancellingRequestId = ref(null)
@@ -130,6 +132,67 @@ function statusClass(status) {
     }[status] || 'bg-gray-100 text-gray-600'
 }
 
+function getEligibilityNotice(status, nextDispensingDate) {
+    const reason = String(status?.ineligible_reason || '').trim()
+    const date = formatDisplayDate(
+        status?.next_dispensing_date || nextDispensingDate,
+        ''
+    )
+
+    if (reason) {
+        if (/already received/i.test(reason)) {
+            return date
+                ? { message: 'Already received medicine. Next dispensing date:', date }
+                : { message: 'Already received medicine.', date: '' }
+        }
+        return { message: reason, date: '' }
+    }
+    if (date) {
+        return {
+            message: 'Not eligible for medicine requests. Next dispensing date:',
+            date
+        }
+    }
+    if (status?.remaining_budget != null && Number(status.remaining_budget) <= 0) {
+        return { message: 'No remaining budget', date: '' }
+    }
+    return { message: 'You are not eligible to request medicine.', date: '' }
+}
+
+async function openRequestModal() {
+    errorMessage.value = ''
+    requestNotice.value = { message: '', date: '' }
+
+    try {
+        const { data: { user }, error: authError } = await supabase.auth.getUser()
+        if (authError) throw authError
+        if (!user) throw new Error('You must be signed in to request medicine.')
+
+        const { data: beneficiary, error: beneficiaryError } = await supabase
+            .from('beneficiaries')
+            .select('beneficiary_id, next_dispensing_date')
+            .eq('profile_id', user.id)
+            .is('archived_at', null)
+            .maybeSingle()
+
+        if (beneficiaryError) throw beneficiaryError
+        if (!beneficiary) throw new Error('Unable to find your beneficiary record.')
+
+        const eligibility = await getBeneficiaryDispensingEligibility(beneficiary.beneficiary_id)
+        if (eligibility?.is_eligible) {
+            Ismodalopen.value = true
+            return
+        }
+        requestNotice.value = getEligibilityNotice(
+            eligibility,
+            beneficiary.next_dispensing_date
+        )
+    } catch (error) {
+        console.error('Unable to check beneficiary eligibility:', error)
+        errorMessage.value = error.message || 'Unable to check eligibility.'
+    }
+}
+
 function handleRequestSaved() {
     Ismodalopen.value = false
     loadRequests()
@@ -242,7 +305,7 @@ onBeforeUnmount(() => {
                     class="px-3.5 py-2.5 border rounded-xl text-xs font-semibold transition">
                     Approved
                 </button>
-                <button @click="Ismodalopen = true"
+                <button @click="openRequestModal"
                     class="px-4 py-2.5 bg-blue-700 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition">
                     + Request Medicine
                 </button>
@@ -252,6 +315,10 @@ onBeforeUnmount(() => {
         <!-- Requests History Table -->
         <p v-if="errorMessage" class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
             {{ errorMessage }}
+        </p>
+        <p v-if="requestNotice.message" class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
+            {{ requestNotice.message }}
+            <strong v-if="requestNotice.date" class="font-bold">{{ requestNotice.date }}</strong>
         </p>
         <div class="bg-white rounded-lg border border-gray-200 overflow-hidden">
             <div class="overflow-x-auto">
