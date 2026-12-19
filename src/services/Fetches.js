@@ -79,7 +79,7 @@ export async function getMedicineInventoryBatches() {
         .map((batch) => {
             const medicine = medicineById.get(batch.medicine_id)
 
-            
+
             return {
                 ...medicine,
                 ...batch,
@@ -87,6 +87,8 @@ export async function getMedicineInventoryBatches() {
                 id: medicine.id,
                 medicine_id: medicine.medicine_id,
                 batch_id: batch.id,
+
+                image_url: medicine.image_url,
 
                 medicine_name: toTitleCase(medicine.medicine_name),
                 brand_name: toTitleCase(medicine.brand_name),
