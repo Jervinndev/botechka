@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Settings2, Save, Search, X } from '@lucide/vue'
+import { Save, Search, X } from '@lucide/vue'
 import { getMedicines } from '../../services/Fetches'
 import { updateMedicine } from '../../services/Medicines'
 import {
@@ -8,6 +8,7 @@ import {
     getBeneficiaryBudgetSettings,
     saveBeneficiaryBudgetSettings
 } from '../../services/BeneficiaryBudget'
+import DropdownConfiguration from './DropdownConfiguration.vue'
 
 const storageKey = 'botechka_configuration'
 const settings = reactive({
@@ -200,10 +201,11 @@ onMounted(() => {
 
 <template>
     <section class="font-inter">
-        <h2 class="flex items-center gap-2 text-lg font-semibold text-[#404040]">
-            <Settings2 :size="20" /> Botechka Inventory Defaults
-        </h2>
-        <p class="mt-1 text-sm text-[#808080]">Configure inventory alerts for this browser.</p>
+        <!-- Page header -->
+        <h1 class="text-2xl font-bold text-[#404040]">Configuration</h1>
+        <p class="mt-1 text-sm text-[#808080]">
+            Manage the values available in medicine and distribution dropdowns.
+        </p>
 
         <p v-if="successMessage" role="status" class="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
             {{ successMessage }}
@@ -212,69 +214,91 @@ onMounted(() => {
             {{ errorMessage }}
         </p>
 
-        <form @submit.prevent="saveSettings" class="mt-5 grid max-w-2xl gap-5">
-            <label class="text-sm font-medium text-slate-700">
-                Organization name
-                <input v-model.trim="settings.organizationName" type="text" required
-                    class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-blue-500">
-            </label>
-            <label class="text-sm font-medium text-slate-700">
-                Default Expiration Alert Days
-                <input v-model.number="settings.expiryAlertDays" type="number" min="0" step="1" required
-                    class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-blue-500">
-                <span class="mt-1 block text-xs font-normal text-slate-500">Default: 90 days; a medicine's own value takes precedence.</span>
-            </label>
-            <button type="submit"
-                class="flex w-fit items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-800">
-                <Save :size="16" /> Save configuration
-            </button>
-        </form>
+        <!-- 1. Inventory Defaults -->
+        <section class="mt-6 border-t border-slate-100 pt-6">
+            <h2 class="text-lg font-semibold text-[#404040]">Inventory Defaults</h2>
+            <p class="mt-1 text-sm text-slate-500">Configure Inventory Alerts</p>
 
-        <section class="mt-8 border-t border-slate-100 pt-6">
-            <h3 class="text-base font-semibold text-[#404040]">Restock Level Configuration</h3>
-            <p class="mt-1 text-sm text-[#808080]">
+            <form @submit.prevent="saveSettings" class="mt-5 grid max-w-2xl gap-5">
+                <label class="text-sm font-medium text-slate-700">
+                    Organization name
+                    <input v-model.trim="settings.organizationName" type="text" required
+                        class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-blue-500">
+                </label>
+                <label class="text-sm font-medium text-slate-700">
+                    Default Expiration Alert Days
+                    <input v-model.number="settings.expiryAlertDays" type="number" min="0" step="1" required
+                        class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 outline-none focus:border-blue-500">
+                    <span class="mt-1 block text-xs font-normal text-slate-500">Default: 90 days; a medicine's own
+                        value takes precedence.</span>
+                </label>
+                <button type="submit"
+                    class="flex w-fit items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-800">
+                    <Save :size="16" /> Save configuration
+                </button>
+            </form>
+        </section>
+
+        <!-- 2. Dropdown Lists (header inside DropdownConfiguration must match, see note below) -->
+        <section class="mt-6 border-t border-slate-100 pt-6">
+            <DropdownConfiguration />
+        </section>
+
+        <!-- 3. Restock Level Configuration -->
+        <section class="mt-6 border-t border-slate-100 pt-6">
+            <h2 class="text-lg font-semibold text-[#404040]">Restock Level Configuration</h2>
+            <p class="mt-1 text-sm text-slate-500">
                 Set the minimum stock level for medicines in your inventory.
             </p>
 
-            <div class="relative mt-4 max-w-2xl">
-                <Search :size="18" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input v-model="searchQuery" type="search" autocomplete="off"
-                    placeholder="Type a medicine name or unit"
-                    :disabled="isLoadingMedicines || isRefreshingMedicine"
-                    class="w-full rounded-lg border border-slate-200 bg-white py-3 pl-10 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 disabled:bg-slate-50">
+            <div class="mt-4 max-w-2xl">
+                <label for="restock-search" class="text-sm font-medium text-slate-700">Medicine Name</label>
 
-                <div v-if="searchQuery.trim()"
-                    class="absolute z-10 mt-2 max-h-72 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
-                    <p v-if="isLoadingMedicines" class="px-4 py-3 text-sm text-slate-500">
-                        Loading inventory...
-                    </p>
-                    <p v-else-if="isRefreshingMedicine" class="px-4 py-3 text-sm text-slate-500">
-                        Loading latest medicine details...
-                    </p>
-                    <p v-else-if="!matchingMedicines.length" class="px-4 py-3 text-sm text-slate-500">
-                        No medicines match your search.
-                    </p>
-                    <button v-for="medicine in matchingMedicines" :key="medicine.id" type="button"
-                        @click="openRestockModal(medicine)"
-                        class="flex w-full items-center justify-between gap-4 border-b border-slate-100 px-4 py-3 text-left last:border-0 hover:bg-slate-50">
-                        <span class="min-w-0">
-                            <span class="block truncate text-sm font-medium text-slate-800">{{ medicine.medicine_name }}</span>
-                            <span class="block text-xs text-slate-500">{{ medicine.dosage }} · {{ medicine.unit }}</span>
-                        </span>
-                        <span class="shrink-0 text-xs text-slate-500">
-                            Stock {{ medicine.quantity ?? 0 }} · Min {{ medicine.restock_level ?? 0 }}
-                        </span>
-                    </button>
+                <div class="relative mt-1">
+                    <Search :size="18"
+                        class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input id="restock-search" v-model="searchQuery" type="search" autocomplete="off"
+                        placeholder="Type a medicine name or unit"
+                        :disabled="isLoadingMedicines || isRefreshingMedicine"
+                        class="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 disabled:bg-slate-50">
+
+                    <div v-if="searchQuery.trim()"
+                        class="absolute z-10 mt-2 max-h-72 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+                        <p v-if="isLoadingMedicines" class="px-4 py-3 text-sm text-slate-500">
+                            Loading inventory...
+                        </p>
+                        <p v-else-if="isRefreshingMedicine" class="px-4 py-3 text-sm text-slate-500">
+                            Loading latest medicine details...
+                        </p>
+                        <p v-else-if="!matchingMedicines.length" class="px-4 py-3 text-sm text-slate-500">
+                            No medicines match your search.
+                        </p>
+                        <button v-for="medicine in matchingMedicines" :key="medicine.id" type="button"
+                            @click="openRestockModal(medicine)"
+                            class="flex w-full items-center justify-between gap-4 border-b border-slate-100 px-4 py-3 text-left last:border-0 hover:bg-slate-50">
+                            <span class="min-w-0">
+                                <span class="block truncate text-sm font-medium text-slate-800">{{
+                                    medicine.medicine_name }}</span>
+                                <span class="block text-xs text-slate-500">{{ medicine.dosage }} · {{ medicine.unit
+                                    }}</span>
+                            </span>
+                            <span class="shrink-0 text-xs text-slate-500">
+                                Stock {{ medicine.quantity ?? 0 }} · Min {{ medicine.restock_level ?? 0 }}
+                            </span>
+                        </button>
+                    </div>
                 </div>
             </div>
+
             <p class="mt-2 text-xs text-slate-500">
                 Select a medicine to view its current stock and edit its minimum stock level.
             </p>
         </section>
 
-        <section class="mt-8 rounded-xl border border-gray-100 bg-white p-5 sm:p-6">
-            <h3 class="text-base font-semibold text-[#404040]">Beneficiary Budget</h3>
-            <p class="mt-1 text-sm text-[#808080]">
+        <!-- 4. Beneficiary Budget (no more box) -->
+        <section class="mt-6 border-t border-slate-100 pt-6">
+            <h2 class="text-lg font-semibold text-[#404040]">Beneficiary Budget</h2>
+            <p class="mt-1 text-sm text-slate-500">
                 Annual budget and allowable overage before an availment is blocked.
             </p>
 
@@ -282,12 +306,11 @@ onMounted(() => {
                 class="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
                 {{ beneficiaryBudgetSuccess }}
             </p>
-            <p v-if="beneficiaryBudgetError" role="alert"
-                class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            <p v-if="beneficiaryBudgetError" role="alert" class="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
                 {{ beneficiaryBudgetError }}
             </p>
 
-            <form @submit.prevent="saveBeneficiaryBudget" class="mt-5 grid gap-5">
+            <form @submit.prevent="saveBeneficiaryBudget" class="mt-5 grid max-w-2xl gap-5">
                 <div class="grid gap-5 sm:grid-cols-2">
                     <label class="text-sm font-medium text-slate-700">
                         Annual Beneficiary Budget (₱)
@@ -305,14 +328,14 @@ onMounted(() => {
                         </span>
                     </label>
                 </div>
-                <button type="submit"
-                    :disabled="isLoadingBeneficiaryBudget || isSavingBeneficiaryBudget"
+                <button type="submit" :disabled="isLoadingBeneficiaryBudget || isSavingBeneficiaryBudget"
                     class="flex w-fit items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
                     <Save :size="16" /> {{ isSavingBeneficiaryBudget ? 'Saving...' : 'Save Beneficiary Budget' }}
                 </button>
             </form>
         </section>
 
+        <!-- Restock modal (unchanged) -->
         <div v-if="isRestockModalOpen && selectedMedicine"
             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
             @click.self="closeRestockModal">
@@ -320,7 +343,8 @@ onMounted(() => {
                 class="w-full max-w-lg rounded-xl border border-slate-100 bg-white p-5 shadow-xl sm:p-6">
                 <header class="flex items-start justify-between gap-4">
                     <div>
-                        <h3 id="restock-modal-title" class="text-lg font-semibold text-[#404040]">Edit restock level</h3>
+                        <h3 id="restock-modal-title" class="text-lg font-semibold text-[#404040]">Edit restock level
+                        </h3>
                         <p class="mt-1 text-sm text-slate-500">Update the minimum stock for this medicine.</p>
                     </div>
                     <button type="button" @click="closeRestockModal" aria-label="Close dialog"
@@ -332,15 +356,16 @@ onMounted(() => {
                 <form @submit.prevent="saveRestockLevel" class="mt-5 space-y-4">
                     <label class="block text-sm font-medium text-slate-700">
                         Medicine name &amp; unit
-                        <input :value="`${selectedMedicine.medicine_name} · ${selectedMedicine.dosage || ''} ${selectedMedicine.unit || ''}`"
+                        <input
+                            :value="`${selectedMedicine.medicine_name} · ${selectedMedicine.dosage || ''} ${selectedMedicine.unit || ''}`"
                             type="text" readonly
                             class="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
                     </label>
 
                     <label class="block text-sm font-medium text-slate-700">
                         Current stock quantity
-                        <input :value="`${selectedMedicine.quantity ?? 0} ${selectedMedicine.unit || ''}`"
-                            type="text" readonly
+                        <input :value="`${selectedMedicine.quantity ?? 0} ${selectedMedicine.unit || ''}`" type="text"
+                            readonly
                             class="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
                     </label>
 
