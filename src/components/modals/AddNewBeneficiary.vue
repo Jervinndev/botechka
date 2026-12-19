@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Eye, EyeOff, X } from '@lucide/vue'
 import { addBeneficiary, updateBeneficiary } from '../../services/Beneficiaries'
 import { calculateAge, getLocalDateString } from '../../utils/dates'
+import { supabase } from '../../supabase/supabase'
 
 const props = defineProps({
   IsOpen: Boolean,
@@ -202,12 +203,36 @@ async function saveBeneficiary() {
       throw result.error
     }
 
+    const recipientEmail = result.accountEmail || email
+    const createdPassword = result.temporaryPassword || payload.password || ''
+
+    if (needsCredentials.value && recipientEmail && createdPassword) {
+      try {
+        const { error: emailError } = await supabase.functions.invoke('your-function-name-here', {
+          body: {
+            type: 'credentials',
+            email: recipientEmail,
+            full_name: [firstName, form.middle_name, lastName].filter(Boolean).join(' '),
+            username: recipientEmail,
+            temporary_password: createdPassword
+          }
+        })
+
+        if (emailError) {
+          console.error('Failed to send credentials email:', emailError)
+        }
+      } catch (emailErr) {
+        console.error('Error invoking credentials email function:', emailErr)
+      }
+    }
+
     emit('saved', {
       ...result.data,
       temporaryPassword: result.temporaryPassword || null,
-      account_email: result.accountEmail || email
+      account_email: recipientEmail
     })
     emit('close')
+
   } catch (error) {
     console.error('Error saving beneficiary:', error)
 
