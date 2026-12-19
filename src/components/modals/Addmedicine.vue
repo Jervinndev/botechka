@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Image as ImageIcon, X } from '@lucide/vue'
-import { getCategories } from '../../services/Fetches'
+import { getCategories, getDosages, getUnits } from '../../services/Fetches'
 import { AddMedicine, updateMedicine } from '../../services/Medicines'
 import { getSuppliers } from '../../services/Suppliers'
 import { addDaysToDate, getEarlierDate, getLaterDate, getLocalDateString } from '../../utils/dates'
@@ -16,30 +16,14 @@ const props = defineProps({
 const emit = defineEmits(['close', 'saved'])
 
 const Isloading = ref(false)
+const isLoadingOptions = ref(false)
 const errorMessage = ref('')
 const categories = ref([])
 const suppliers = ref([])
+const dosages = ref([])
+const units = ref([])
 const selectedImage = ref(null)
 const imagePreviewUrl = ref('')
-
-const dosages = ref([
-    { id: 1, dosage_name: 'Tablet' },
-    { id: 2, dosage_name: 'Capsule' },
-    { id: 3, dosage_name: 'Syrup' },
-    { id: 4, dosage_name: 'Injection' },
-    { id: 5, dosage_name: 'Cream' },
-    { id: 6, dosage_name: 'Ointment' },
-    { id: 7, dosage_name: 'Drops' },
-    { id: 8, dosage_name: 'Inhaler' }
-])
-
-const units = ref([
-    { id: 1, unit_name: 'mg' },
-    { id: 2, unit_name: 'ml' },
-    { id: 3, unit_name: 'g' },
-    { id: 4, unit_name: 'IU' },
-    { id: 5, unit_name: 'mcg' }
-])
 
 const createDefaultForm = () => ({
     medicine_name: '',
@@ -109,24 +93,54 @@ const expirationDateMin = computed(() =>
     getLaterDate(addDaysToDate(today, 1), addDaysToDate(formData.value.manufacturing_date, 1))
 )
 
-async function fetchCategories() {
-    try {
-        categories.value = await getCategories()
-    } catch (error) {
-        console.error('Failed to load med   icine categories:', error)
-        categories.value = []
-        errorMessage.value = 'Failed to load medicine categories.'
-    }
-}
+async function fetchFormOptions() {
+    isLoadingOptions.value = true
+    const errors = []
 
-async function fetchSuppliers() {
-    try {
-        suppliers.value = await getSuppliers()
-    } catch (error) {
-        console.error('Failed to load suppliers:', error)
-        suppliers.value = []
-        errorMessage.value = error.message || 'Failed to load suppliers.'
+    const [categoriesRes, dosagesRes, unitsRes, suppliersRes] = await Promise.allSettled([
+        getCategories(),
+        getDosages(),
+        getUnits(),
+        getSuppliers()
+    ])
+
+    if (categoriesRes.status === 'fulfilled') {
+        categories.value = categoriesRes.value ?? []
+    } else {
+        console.error('Failed to load medicine categories:', categoriesRes.reason)
+        categories.value = []
+        errors.push('categories')
     }
+
+    if (dosagesRes.status === 'fulfilled') {
+        dosages.value = dosagesRes.value ?? []
+    } else {
+        console.error('Failed to load dosages:', dosagesRes.reason)
+        dosages.value = []
+        errors.push('dosages')
+    }
+
+    if (unitsRes.status === 'fulfilled') {
+        units.value = unitsRes.value ?? []
+    } else {
+        console.error('Failed to load units:', unitsRes.reason)
+        units.value = []
+        errors.push('units')
+    }
+
+    if (suppliersRes.status === 'fulfilled') {
+        suppliers.value = suppliersRes.value ?? []
+    } else {
+        console.error('Failed to load suppliers:', suppliersRes.reason)
+        suppliers.value = []
+        errors.push('suppliers')
+    }
+
+    if (errors.length > 0) {
+        errorMessage.value = `Failed to load ${errors.join(', ')}.`
+    }
+
+    isLoadingOptions.value = false
 }
 
 function resetForm() {
@@ -166,6 +180,7 @@ watch(() => [props.IsOpen, props.medicine], ([isOpen, medicine]) => {
     if (imagePreviewUrl.value) URL.revokeObjectURL(imagePreviewUrl.value)
     imagePreviewUrl.value = ''
     selectedImage.value = null
+
     if (medicine) {
         originalTrackedValues.value = {
             price: Number(medicine.price) || 0,
@@ -184,8 +199,8 @@ watch(() => [props.IsOpen, props.medicine], ([isOpen, medicine]) => {
         originalTrackedValues.value = { price: 0, quantity: 0 }
         resetForm()
     }
-    fetchCategories()
-    fetchSuppliers()
+
+    fetchFormOptions()
 })
 
 function closeModal() {
@@ -205,15 +220,24 @@ async function saveMedicine(confirmedChanges = false) {
             quantity: Number(formData.value.quantity),
             price: Number(formData.value.price),
             restock_level: Number(formData.value.restock_level),
-            dosage: formData.value.dosage,
-            unit: formData.value.unit,
+            dosage: String(formData.value.dosage || '').trim(),
+            unit: String(formData.value.unit || '').trim(),
             batch_number: formData.value.batch_number.trim(),
             supplier: formData.value.supplier.trim(),
             manufacturing_date: formData.value.manufacturing_date,
             expiration_date: formData.value.expiration_date
         }
 
-        if (!payload.medicine_name || !payload.category || !payload.dosage || !payload.unit || !payload.batch_number || !payload.supplier || !payload.manufacturing_date || !payload.expiration_date) {
+        if (
+            !payload.medicine_name ||
+            !payload.category ||
+            !payload.dosage ||
+            !payload.unit ||
+            !payload.batch_number ||
+            !payload.supplier ||
+            !payload.manufacturing_date ||
+            !payload.expiration_date
+        ) {
             throw new Error('Please fill in all required fields.')
         }
 
@@ -264,18 +288,6 @@ async function saveMedicine(confirmedChanges = false) {
 </script>
 
 <template>
-    <!-- Success Alert -->
-    <!-- <div
-        class="fixed top-4 right-4 z-50 bg-blue-700 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-2 duration-300">
-        <Check size="20" />
-        <span class="font-medium">Medicine saved successfully!</span>
-    </div> -->
-
-    <!-- <div class="fixed top-4 right-4 z-50 max-w-md rounded-lg bg-red-600 px-6 py-3 text-white shadow-lg">
-        <span class="font-medium">{{ errorMessage }}</span>
-    </div> -->
-
-    <!-- Modal Background / Backdrop -->
     <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0 -translate-y-2"
         enter-to-class="opacity-100 translate-y-0" leave-active-class="transition duration-150 ease-in"
         leave-from-class="opacity-100 translate-y-0" leave-to-class="opacity-0 -translate-y-2">
@@ -290,7 +302,6 @@ async function saveMedicine(confirmedChanges = false) {
                                 <h1 class="mt-2 font-inter text-2xl font-bold text-[#404040]">
                                     {{ props.medicine ? 'Edit Medicine' : 'Add New Medicine' }}
                                 </h1>
-                                
                             </div>
                             <p class="font-inter text-sm font-medium text-[#808080]">
                                 {{ props.medicine ? 'Update medicine information.' : 'Add a new medicine to your inventory.' }}
@@ -322,10 +333,9 @@ async function saveMedicine(confirmedChanges = false) {
                                 <p class="mt-2 text-xs text-gray-500">JPG, PNG, or WebP · max 2 MB</p>
                             </div>
                         </div>
+
                         <div class="grid gap-2">
-                            <div>
-                                <h1 class="font-inter text-lg font-semibold text-[#404040]">Identity</h1>
-                            </div>
+                            <h1 class="font-inter text-lg font-semibold text-[#404040]">Identity</h1>
                             <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div class="grid gap-1">
                                     <label class="font-inter text-sm font-medium text-[#404040]">Medicine name <span
@@ -341,8 +351,7 @@ async function saveMedicine(confirmedChanges = false) {
                                         placeholder="e.g. Biogesic">
                                 </div>
                                 <div class="grid gap-1">
-                                    <label class="font-inter text-sm font-medium text-[#404040]">Medicine ID (Auto)
-                                    </label>
+                                    <label class="font-inter text-sm font-medium text-[#404040]">Medicine ID (Auto)</label>
                                     <input type="text" v-model="formData.medicine_id" readonly
                                         class="w-full cursor-not-allowed rounded-lg border border-gray-200 bg-gray-100 p-2 text-slate-600">
                                 </div>
@@ -358,16 +367,15 @@ async function saveMedicine(confirmedChanges = false) {
                                             {{ category.category_name }}
                                         </option>
                                     </select>
-                                    <p v-if="categories.length === 0" class="text-xs text-gray-500">
+                                    <p v-if="!isLoadingOptions && categories.length === 0" class="text-xs text-gray-500">
                                         No categories found. Add a category first.
                                     </p>
                                 </div>
                             </div>
                         </div>
+
                         <div class="grid gap-2">
-                            <div>
-                                <h1 class="font-inter text-lg font-semibold text-[#404040]">Stock</h1>
-                            </div>
+                            <h1 class="font-inter text-lg font-semibold text-[#404040]">Stock</h1>
                             <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div class="grid gap-1">
                                     <label class="font-inter text-sm font-medium text-[#404040]">Quantity <span
@@ -405,30 +413,48 @@ async function saveMedicine(confirmedChanges = false) {
                                             class="text-red-500">*</span></label>
                                     <select v-model="formData.dosage"
                                         class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                                        required>
-                                        <option v-for="dosage in dosages" :key="dosage.id" :value="dosage.dosage_name">
-                                            {{ dosage.dosage_name }}
+                                        :disabled="isLoadingOptions" required>
+                                        <option value="">
+                                            {{ isLoadingOptions ? 'Loading dosages...' : '-- Select Dosage --' }}
+                                        </option>
+                                        <option v-if="formData.dosage && !dosages.some(d => d.name === formData.dosage)"
+                                            :value="formData.dosage">
+                                            {{ formData.dosage }} (current)
+                                        </option>
+                                        <option v-for="dosage in dosages" :key="dosage.id" :value="dosage.name">
+                                            {{ dosage.name }}
                                         </option>
                                     </select>
+                                    <p v-if="!isLoadingOptions && dosages.length === 0" class="text-xs text-gray-500">
+                                        No dosages found.
+                                    </p>
                                 </div>
                                 <div class="grid gap-1">
                                     <label class="font-inter text-sm font-medium text-[#404040]">Unit <span
                                             class="text-red-500">*</span></label>
                                     <select v-model="formData.unit"
                                         class="w-full cursor-pointer rounded-lg border border-gray-200 bg-gray-50 p-2 focus:outline-none focus:ring-2 focus:ring-blue-700"
-                                        required>
-                                        <option value="">-- Select Unit --</option>
-                                        <option v-for="unit in units" :key="unit.id" :value="unit.unit_name">
-                                            {{ unit.unit_name }}
+                                        :disabled="isLoadingOptions" required>
+                                        <option value="">
+                                            {{ isLoadingOptions ? 'Loading units...' : '-- Select Unit --' }}
+                                        </option>
+                                        <option v-if="formData.unit && !units.some(u => u.name === formData.unit)"
+                                            :value="formData.unit">
+                                            {{ formData.unit }} (current)
+                                        </option>
+                                        <option v-for="unit in units" :key="unit.id" :value="unit.name">
+                                            {{ unit.name }}
                                         </option>
                                     </select>
+                                    <p v-if="!isLoadingOptions && units.length === 0" class="text-xs text-gray-500">
+                                        No units found.
+                                    </p>
                                 </div>
                             </div>
                         </div>
+
                         <div class="grid gap-2">
-                            <div>
-                                <h1 class="font-inter text-lg font-semibold text-[#404040]">Batch and Supplier</h1>
-                            </div>
+                            <h1 class="font-inter text-lg font-semibold text-[#404040]">Batch and Supplier</h1>
                             <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div class="grid gap-1">
                                     <label class="font-inter text-sm font-medium text-[#404040]">Batch number <span
@@ -453,16 +479,16 @@ async function saveMedicine(confirmedChanges = false) {
                                             {{ supplier.company_name }}
                                         </option>
                                     </select>
-                                    <p v-if="suppliers.length === 0 && !formData.supplier" class="text-xs text-gray-500">
+                                    <p v-if="!isLoadingOptions && suppliers.length === 0 && !formData.supplier"
+                                        class="text-xs text-gray-500">
                                         No active suppliers found. Add a supplier first.
                                     </p>
                                 </div>
                             </div>
                         </div>
+
                         <div class="grid gap-2">
-                            <div>
-                                <h1 class="font-inter text-lg font-semibold text-[#404040]">Dates</h1>
-                            </div>
+                            <h1 class="font-inter text-lg font-semibold text-[#404040]">Dates</h1>
                             <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div class="grid gap-1">
                                     <label class="font-inter text-sm font-medium text-[#404040]">Manufacturing Date
@@ -481,6 +507,7 @@ async function saveMedicine(confirmedChanges = false) {
                             </div>
                         </div>
                     </div>
+
                     <div class="mt-6 flex items-center justify-end gap-2">
                         <button type="button" @click="closeModal"
                             class="cursor-pointer rounded-xl bg-gray-100 p-2 px-4 text-[#404040] transition hover:bg-gray-200">Cancel</button>
@@ -495,6 +522,7 @@ async function saveMedicine(confirmedChanges = false) {
             </div>
         </section>
     </Transition>
+
     <Transition enter-active-class="transition duration-150 ease-out" enter-from-class="opacity-0"
         enter-to-class="opacity-100" leave-active-class="transition duration-100 ease-in" leave-to-class="opacity-0">
         <section v-if="isUpdateConfirmationOpen" role="dialog" aria-modal="true"

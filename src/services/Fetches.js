@@ -114,6 +114,28 @@ export async function getCategories() {
     return data
 }
 
+export async function getDosages() {
+    const { data, error } = await supabase
+        .from('medicine_dosages')
+        .select('id, name')
+        .order('name', { ascending: true })
+
+    if (error) throw new Error(error.message)
+
+    return data
+}
+
+export async function getUnits() {
+    const { data, error } = await supabase
+        .from('medicine_units')
+        .select('id, name')
+        .order('name', { ascending: true })
+
+    if (error) throw new Error(error.message)
+
+    return data
+}
+
 export async function getMedicinesByCategory(categoryName) {
     const { data, error } = await supabase
         .from('medicines')

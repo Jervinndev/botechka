@@ -227,7 +227,8 @@ const router = createRouter({
                         {
                             path: 'configuration',
                             name: 'settings-configuration',
-                            component: SettingsConfiguration
+                            component: SettingsConfiguration,
+                            meta: { adminOnly: true }
                         },
                         {
                             path: 'suppliers',
