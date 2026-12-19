@@ -5,7 +5,6 @@ import Addnewbeneficiary from '../../components/modals/AddNewBeneficiary.vue'
 import {
     getBeneficiaries,
     resetBeneficiaryPassword,
-    setBeneficiaryEligibility,
     setBeneficiaryVerification
 } from '../../services/Beneficiaries'
 import { setRecordArchived } from '../../services/Archive'
@@ -100,19 +99,6 @@ async function archiveBeneficiary(beneficiary) {
     } catch (error) {
         console.error('Unable to archive beneficiary:', error)
         errorMessage.value = error.message || 'Unable to archive this beneficiary.'
-    }
-}
-
-/* ---------------------------------------------------------- eligibility */
-async function updateEligibility(beneficiary, eligibility) {
-    errorMessage.value = ''
-    try {
-        const result = await setBeneficiaryEligibility(beneficiary.beneficiary_id, eligibility)
-        if (result.error) throw result.error
-        await fetchBeneficiaries({ silent: true })
-    } catch (error) {
-        console.error(`Unable to ${eligibility.toLowerCase()} beneficiary:`, error)
-        errorMessage.value = error.message || 'Unable to update beneficiary eligibility.'
     }
 }
 
@@ -496,10 +482,6 @@ onUnmounted(() => {
                         formatCurrency(selectedBeneficiary.budget_outstanding_amount) }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-gray-500">Approval Status</dt>
-                    <dd class="mt-1 text-sm font-medium">{{ selectedBeneficiary.eligibility || 'Pending' }}</dd>
-                </div>
-                <div>
                     <dt class="text-xs text-gray-500">Verification Status</dt>
                     <dd class="mt-1">
                         <span class="inline-flex rounded-full px-2 py-1 text-xs font-medium"
@@ -561,11 +543,6 @@ onUnmounted(() => {
                 </div>
             </dl>
             <div class="mt-6 flex flex-wrap justify-end gap-2">
-                <button v-if="selectedBeneficiary.eligibility?.toLowerCase() !== 'approved'" type="button"
-                    @click="updateEligibility(selectedBeneficiary, 'Approved')"
-                    class="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800">
-                    Approve
-                </button>
                 <button v-if="canManageVerification()" type="button"
                     :disabled="verifyingId === selectedBeneficiary.beneficiary_id"
                     @click="updateVerification(
