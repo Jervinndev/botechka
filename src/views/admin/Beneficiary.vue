@@ -15,6 +15,8 @@ import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { calculateAge, formatDisplayDate } from '../../utils/dates.js'
 import { getMyProfile } from '../../services/Authservices.js'
 import TableActionMenu from '../../components/admin/TableActionMenu.vue'
+import AdminFullPageSkeleton from '../../Skelitonloader/AdminFullPageSkeleton.vue'
+import { usePageEntrance } from '../../composable/usePageEntrance.js'
 
 /* ---------------------------------------------------------------- state */
 const isModalOpen = ref(false)
@@ -24,6 +26,7 @@ const beneficiaries = ref([])
 const searchQuery = ref('')
 const selectedType = ref('All')
 const isLoading = ref(true)
+const { pageRoot } = usePageEntrance(isLoading)
 const errorMessage = ref('')
 const successMessage = ref('')
 const beneficiaryPage = ref(1)
@@ -283,9 +286,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <ViewSkeliton v-if="isLoading" variant="table" />
-    <section v-else class="w-full">
-        <div class="flex items-start justify-between gap-4">
+    <AdminFullPageSkeleton v-if="isLoading" variant="table" />
+    <section v-else ref="pageRoot" class="w-full">
+        <div data-page-header class="flex items-start justify-between gap-4">
             <div>
                 <h1 class="font-inter font-bold text-[#404040] text-lg">Beneficiaries</h1>
                 <p class="text-sm text-[#808080]">Manage your beneficiary information</p>
@@ -300,7 +303,7 @@ onUnmounted(() => {
             class="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
             {{ errorMessage }}
         </p>
-        <div class="mt-4">
+        <div data-page-section class="mt-4">
             <div class="bg-white p-2 rounded-md flex-row 2xl:flex  w-full gap-2 items-center justify-between">
                 <input v-model="searchQuery" type="search" placeholder="Search beneficiaries..."
                     class="p-2 bg-gray-100 2xl:max-w-5xl max-w-full w-full rounded-md">
@@ -333,7 +336,7 @@ onUnmounted(() => {
                     </button>
                 </div>
             </div>
-            <div class="w-full overflow-x-auto rounded-xl border border-gray-100 bg-white">
+            <div data-page-section class="w-full overflow-x-auto rounded-xl border border-gray-100 bg-white">
                 <table class="w-full min-w-[1000px] border-collapse text-left">
                     <thead class="bg-blue-700 text-white">
                         <tr>
@@ -361,7 +364,7 @@ onUnmounted(() => {
                                 {{ searchQuery ? 'No matching beneficiaries found.' : 'No beneficiaries yet.' }}
                             </td>
                         </tr>
-                        <tr v-for="beneficiary in beneficiaries" :key="beneficiary.beneficiary_id"
+                        <tr v-for="beneficiary in beneficiaries" :key="beneficiary.beneficiary_id" data-page-row
                             class="transition-colors odd:bg-white even:bg-gray-50 hover:bg-blue-50">
                             <td class="p-3 text-sm font-medium text-gray-700">{{ getFullName(beneficiary) }}</td>
                             <td class="p-3 text-sm text-gray-500">{{ beneficiary.beneficiary_code }}</td>

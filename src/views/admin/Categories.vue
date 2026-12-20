@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, nextTick, watch, onBeforeUnmount } from 'vue';
+import gsap from 'gsap'
 import { AlignVerticalSpaceAround, TriangleAlert, Pill, List, LayoutDashboard } from '@lucide/vue'
 import Categorymodal from '../../components/modals/Categorymodal.vue'
 import CategoryMedicinesModal from '../../components/modals/CategoryMedicinesModal.vue'
@@ -7,6 +8,7 @@ import CategorySkeliton from '../../Skelitonloader/CategorySkeliton.vue'
 import { getCategories, getMedicines } from '../../services/Fetches'
 import { setRecordArchived } from '../../services/Archive'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
+import AdminFullPageSkeleton from '../../Skelitonloader/AdminFullPageSkeleton.vue'
 
 const categories = ref([]);
 const medicines = ref([]);
@@ -17,6 +19,8 @@ const categorySearch = ref('')
 const isLoading = ref(true);
 const errorMessage = ref('');
 const actionMessage = ref('')
+const pageRoot = ref(null)
+let categoryAnimation
 
 async function fetchCategories() {
     isLoading.value = true;
@@ -113,11 +117,43 @@ onMounted(() => {
     fetchCategories()
 });
 
+watch(isLoading, async (loading) => {
+    if (loading) return
+    await nextTick()
+    categoryAnimation?.revert()
+
+    categoryAnimation = gsap.context(() => {
+        gsap.fromTo(
+            pageRoot.value?.querySelectorAll('[data-category-stat]') || [],
+            { y: 14, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.45, stagger: 0.08, ease: 'power2.out', clearProps: 'transform,opacity' }
+        )
+
+        gsap.fromTo(
+            pageRoot.value?.querySelectorAll('[data-category-card]') || [],
+            { y: 24, opacity: 0, scale: 0.98 },
+            {
+                y: 0,
+                opacity: 1,
+                scale: 1,
+                duration: 0.55,
+                stagger: 0.12,
+                delay: 0.12,
+                ease: 'power2.out',
+                clearProps: 'transform,opacity'
+            }
+        )
+    }, pageRoot.value)
+})
+
+onBeforeUnmount(() => categoryAnimation?.revert())
+
 </script>
 
 <template>
-    <section>
-        <div class="flex justify-between items-center ">
+    <AdminFullPageSkeleton v-if="isLoading" variant="cards" />
+    <section v-else ref="pageRoot">
+        <div data-page-header class="flex justify-between items-center ">
             <div>
                 <h1 class="font-inter font-bold text-gray-800 text-lg">Category</h1>
                 <p class="text-sm text-gray-500">Manage your medicine resources</p>
@@ -129,7 +165,7 @@ onMounted(() => {
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
-            <div class="bg-white p-4 text-black rounded-xl">
+            <div data-category-stat class="bg-white p-4 text-black rounded-xl">
                 <div class="flex items-center gap-2">
                     <div class="p-2 bg-blue-100/70 rounded-lg">
                         <Pill size="22" class="text-blue-700" />
@@ -139,7 +175,7 @@ onMounted(() => {
                 <h1 class="text-2xl font-black text-gray-700 mt-2">{{ totalMedicineCount }}</h1>
 
             </div>
-            <div class="bg-white p-4 text-black rounded-xl">
+            <div data-category-stat class="bg-white p-4 text-black rounded-xl">
                 <div class="flex items-center gap-2">
                     <div class="p-2 bg-blue-100/70 rounded-lg">
                         <AlignVerticalSpaceAround size="22" class="text-blue-700" />
@@ -152,7 +188,7 @@ onMounted(() => {
                 </h1>
 
             </div>
-            <div class="bg-white p-4 text-black rounded-xl">
+            <div data-category-stat class="bg-white p-4 text-black rounded-xl">
                 <div class="flex items-center gap-2">
                     <div class="p-2 bg-blue-100/70 rounded-lg">
                         <TriangleAlert size="22" class="text-blue-700" />
@@ -193,9 +229,9 @@ onMounted(() => {
             class="mt-4 rounded-xl bg-white p-6 text-center text-sm text-gray-500">
             No categories found. Add a category to get started.
         </div>
-        <div v-else class="grid gap-4 mt-4 rounded-xl transition-all duration-100"
+        <div v-else data-page-section class="grid gap-4 mt-4 rounded-xl transition-all duration-100"
             :class="Isflex ? 'grid grid-cols-3' : 'flex'">
-            <div v-for="cat in categoriesWithStock" :key="cat.category_id" role="button" tabindex="0" @click="openCategory(cat)"
+            <div v-for="cat in categoriesWithStock" :key="cat.category_id" data-category-card role="button" tabindex="0" @click="openCategory(cat)"
                 @keydown.enter="openCategory(cat)" @keydown.space.prevent="openCategory(cat)"
                 class="flex flex-col justify-center gap-3 font-inter p-4 bg-white rounded-xl w-full cursor-pointer hover:ring-2 hover:ring-blue-200 transition">
                 <div>

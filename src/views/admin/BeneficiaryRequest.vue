@@ -19,9 +19,12 @@ import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate } from '../../utils/dates.js'
 import TableActionMenu from '../../components/admin/TableActionMenu.vue'
+import AdminFullPageSkeleton from '../../Skelitonloader/AdminFullPageSkeleton.vue'
+import { usePageEntrance } from '../../composable/usePageEntrance.js'
 
 const requests = ref([])
 const loading = ref(true)
+const { pageRoot } = usePageEntrance(loading)
 const errorMessage = ref('')
 const searchQuery = ref('')
 const activeStatus = ref('all')
@@ -276,9 +279,10 @@ onMounted(loadRequests)
 </script>
 
 <template>
-  <div class="font-inter text-slate-900">
+  <AdminFullPageSkeleton v-if="loading" variant="table" />
+  <div v-else ref="pageRoot" class="font-inter text-slate-900">
     <!-- Page header -->
-    <header class="mb-5 flex items-center justify-between">
+    <header data-page-header class="mb-5 flex items-center justify-between">
       <div>
         <h1 class="font-inter text-lg font-bold text-[#404040]">Beneficiary Request</h1>
         <p class="text-sm text-[#808080]">Review and manage medicine requests from beneficiaries</p>
@@ -287,8 +291,8 @@ onMounted(loadRequests)
     </header>
 
     <!-- Summary cards (repeat per status) -->
-    <section class="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5">
+    <section data-page-section class="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div data-page-card class="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5">
         <div class="flex flex-col item-start justify-center gap-2">
           <span class="flex G h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
             <ClipboardList :size="22" />
@@ -297,7 +301,7 @@ onMounted(loadRequests)
           <p class="text-2xl font-semibold">{{ requests.length }}</p>
         </div>
       </div>
-      <div class="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5">
+      <div data-page-card class="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5">
         <div class="flex flex-col item-start justify-center gap-2">
           <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-500">
             <Clock :size="22" />
@@ -306,7 +310,7 @@ onMounted(loadRequests)
           <p class="text-2xl font-semibold">{{ pendingCount }}</p>
         </div>
       </div>
-      <div class="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5">
+      <div data-page-card class="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5">
         <div class="flex flex-col item-start justify-center gap-2">
           <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-green-50 text-green-600">
             <CircleCheck :size="22" />
@@ -315,7 +319,7 @@ onMounted(loadRequests)
           <p class="text-2xl font-semibold">{{ approvedCount }}</p>
         </div>
       </div>
-      <div class="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5">
+      <div data-page-card class="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5">
         <div class="flex flex-col item-start justify-center gap-2">
           <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-500">
             <CircleX :size="22" />
@@ -327,7 +331,7 @@ onMounted(loadRequests)
     </section>
 
     <!-- Tabs + filters -->
-    <section class="rounded-xl border border-gray-100 bg-white p-4">
+    <section data-page-section class="rounded-xl border border-gray-100 bg-white p-4">
       <!-- Status tabs (active tab = blue) -->
       <div class="2xl:flex flex-row gap-2">
         <div class="mb-4 2xl:flex flex-row gap-2 2xl:mb-0 2xl:items-center">
@@ -358,7 +362,7 @@ onMounted(loadRequests)
     <p v-if="statusMessage" class="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-700" role="status">
       {{ statusMessage }}
     </p>
-    <section class="mt-4 overflow-x-auto rounded-xl border border-gray-100 bg-white">
+    <section data-page-section class="mt-4 overflow-x-auto rounded-xl border border-gray-100 bg-white">
       <table class="w-full min-w-[900px] border-collapse text-left text-sm">
         <thead class="bg-blue-700 text-white">
           <tr class="text-xs font-semibold uppercase tracking-wide">
@@ -372,7 +376,7 @@ onMounted(loadRequests)
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">
-          <tr v-for="request in paginatedRequests" :key="request.request_id"
+          <tr v-for="request in paginatedRequests" :key="request.request_id" data-page-row
             class="transition-colors odd:bg-white even:bg-gray-50 hover:bg-blue-50">
             <td class="px-6 py-4 font-semibold text-slate-600">{{ requestCode(request.request_id) }}</td>
             <td class="px-6 py-4">

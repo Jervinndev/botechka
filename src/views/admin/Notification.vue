@@ -8,12 +8,15 @@ import { supabase } from '../../supabase/supabase'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate, formatDisplayDateTime } from '../../utils/dates.js'
 import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '../../utils/expiryAlerts.js'
+import AdminFullPageSkeleton from '../../Skelitonloader/AdminFullPageSkeleton.vue'
+import { usePageEntrance } from '../../composable/usePageEntrance.js'
 
 const notifications = ref([])
 const searchQuery = ref('')
 const selectedFilter = ref('All')
 const isPreferencesOpen = ref(false)
 const isLoading = ref(false)
+const { pageRoot } = usePageEntrance(isLoading)
 const errorMessage = ref('')
 const notificationPreferences = ref({
     inventory: true,
@@ -182,8 +185,9 @@ onMounted(() => {
 </script>
 
 <template>
-    <section class="w-full min-w-0 font-inter">
-        <div class="border-b border-gray-100 pb-4">
+    <AdminFullPageSkeleton v-if="isLoading && !notifications.length" variant="notification" />
+    <section v-else ref="pageRoot" class="w-full min-w-0 font-inter">
+        <div data-page-header class="border-b border-gray-100 pb-4">
             <h1 class="text-lg font-bold text-gray-800">Notifications</h1>
             <p class="mt-1 text-sm text-gray-500">Stay up to date with activity across your workspace.</p>
         </div>
@@ -232,11 +236,10 @@ onMounted(() => {
                 <p class="text-xs text-[#2638ff]">{{ unreadCount }} unread</p>
             </div>
 
-            <ViewSkeliton v-if="isLoading && !notifications.length" variant="list" />
-            <p v-else-if="!visibleNotifications.length" class="px-6 py-10 text-center text-sm text-slate-500">
+            <p v-if="!visibleNotifications.length" class="px-6 py-10 text-center text-sm text-slate-500">
                 No notifications found.
             </p>
-            <div v-for="item in visibleNotifications" :key="item.id"
+            <div v-for="item in visibleNotifications" :key="item.id" data-page-row
                 :class="isRead(item.id) ? 'bg-white' : 'bg-slate-50/70'"
                 class="group flex items-start gap-4 border-b border-gray-100 px-4 py-5 transition hover:bg-gray-50 sm:px-6">
                 <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
