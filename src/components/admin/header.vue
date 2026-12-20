@@ -134,8 +134,7 @@ onUnmounted(() => {
 
             <div class="mx-auto max-w-7xl flex w-full justify-between items-center gap-2">
                 <router-link to="/" class="flex items-center gap-2">
-                    <img :src="botikaBlueLogo" alt="RHUBoTechka logo"
-                        class="w-30 h-12 object-contain">
+                    <img :src="botikaBlueLogo" alt="RHUBoTechka logo" class="w-30 h-12 object-contain">
                 </router-link>
                 <div>
                     <div class="flex items-end justify-end gap-2.5" aria-hidden="true">
@@ -168,8 +167,8 @@ onUnmounted(() => {
             <nav class="xl:flex hidden items-center justify-center gap-8 py-3 font-outfit text-sm transition-colors"
                 :class="isTransparentHeader ? 'text-white' : 'text-slate-600'">
                 <div v-for="link in navLinks" :key="link.label" class="group relative">
-                    <router-link :to="link.to"
-                        class="relative inline-flex items-center gap-1 pb-1 transition-colors" :class="isActive(link)
+                    <router-link :to="link.to" class="relative inline-flex items-center gap-1 pb-1 transition-colors"
+                        :class="isActive(link)
                             ? (isTransparentHeader ? 'font-semibold text-white' : 'font-semibold text-[#2032FF]')
                             : (isTransparentHeader ? 'hover:text-blue-100' : 'hover:text-[#2032FF]')"
                         :aria-haspopup="link.label === 'Services' ? 'true' : undefined"
@@ -203,7 +202,7 @@ onUnmounted(() => {
                     {{ Isloading ? 'Logging out...' : (isLoggedIn ? 'Logout' : 'Sign in') }}
                 </button>
                 <button @click="handleGetStarted"
-                    class="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-[#1728db]">
+                    class="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition-all hover:bg-[#1728db]">
                     {{ isLoggedIn ? 'Dashboard' : 'Get started' }}
                 </button>
             </div>

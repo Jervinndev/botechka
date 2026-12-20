@@ -18,6 +18,7 @@ import ApprovalModal from '../../components/admin/ApprovalModal.vue'
 import { usePagination } from '../../composable/usePagination.js'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { formatDisplayDate } from '../../utils/dates.js'
+import TableActionMenu from '../../components/admin/TableActionMenu.vue'
 
 const requests = ref([])
 const loading = ref(true)
@@ -409,18 +410,27 @@ onMounted(loadRequests)
                     aria-label="Approve">
                     <Check :size="18" />
                   </button>
-                  <button @click="setRequestStatus(request, 'rejected')"
-                    :disabled="updatingRequestId === request.request_id"
-                    class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 text-gray-500 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-50"
-                    aria-label="Reject">
-                    <X :size="18" />
-                  </button>
+                  <TableActionMenu>
+                    <template #default="{ close }">
+                      <button type="button" role="menuitem" :disabled="updatingRequestId === request.request_id"
+                        @click="close(); setRequestStatus(request, 'rejected')"
+                        class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50">
+                        <X :size="16" />
+                        Reject request
+                      </button>
+                    </template>
+                  </TableActionMenu>
                 </template>
-                <button v-else-if="request.status === 'approved' || request.status === 'ready_to_dispense'"
-                  type="button" @click="sendToDispensing(request)" :disabled="updatingRequestId === request.request_id"
-                  class="rounded-md bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
-                  {{ request.status === 'approved' ? 'Ready to Dispense' : 'Continue Dispensing' }}
-                </button>
+                <TableActionMenu v-else-if="request.status === 'approved' || request.status === 'ready_to_dispense'">
+                  <template #default="{ close }">
+                    <button type="button" role="menuitem" :disabled="updatingRequestId === request.request_id"
+                      @click="close(); sendToDispensing(request)"
+                      class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-blue-700 hover:bg-blue-50 disabled:opacity-50">
+                      <Package :size="16" />
+                      {{ request.status === 'approved' ? 'Ready to Dispense' : 'Continue Dispensing' }}
+                    </button>
+                  </template>
+                </TableActionMenu>
               </div>
             </td>
           </tr>

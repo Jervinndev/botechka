@@ -14,6 +14,7 @@ import TablePagination from '../../components/TablePagination.vue'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { calculateAge, formatDisplayDate } from '../../utils/dates.js'
 import { getMyProfile } from '../../services/Authservices.js'
+import TableActionMenu from '../../components/admin/TableActionMenu.vue'
 
 /* ---------------------------------------------------------------- state */
 const isModalOpen = ref(false)
@@ -397,27 +398,25 @@ onUnmounted(() => {
                                         class="rounded-lg border border-gray-300 p-1.5 text-gray-500 transition hover:bg-amber-50">
                                         <Pencil size="18" />
                                     </button>
-                                    <button title="Archive" @click="archiveBeneficiary(beneficiary)"
-                                        class="rounded-lg border border-gray-300 p-1.5 text-gray-500 transition hover:bg-gray-100">
-                                        <Archive size="18" />
-                                    </button>
-                                    <button
-                                        v-if="canManageVerification()"
-                                        type="button"
-                                        :disabled="verifyingId === beneficiary.beneficiary_id"
-                                        :title="beneficiary.verification_status === 'verified'
-                                            ? 'Verified - click to remove verification'
-                                            : 'Not Verified - click to verify'"
-                                        @click="updateVerification(
-                                            beneficiary,
-                                            beneficiary.verification_status === 'verified' ? 'not_verified' : 'verified'
-                                        )"
-                                        :class="beneficiary.verification_status === 'verified'
-                                            ? 'border-gray-300 text-gray-600 hover:bg-gray-100'
-                                            : 'border-green-300 text-green-700 hover:bg-green-50'"
-                                        class="whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-wait disabled:opacity-50">
-                                        {{ beneficiary.verification_status === 'verified' ? 'Not Verify' : 'Verify' }}
-                                    </button>
+                                    <TableActionMenu>
+                                        <template #default="{ close }">
+                                            <button type="button" role="menuitem" @click="close(); archiveBeneficiary(beneficiary)"
+                                                class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">
+                                                <Archive :size="16" />
+                                                Archive
+                                            </button>
+                                            <button v-if="canManageVerification()" type="button" role="menuitem"
+                                                :disabled="verifyingId === beneficiary.beneficiary_id"
+                                                @click="close(); updateVerification(
+                                                    beneficiary,
+                                                    beneficiary.verification_status === 'verified' ? 'not_verified' : 'verified'
+                                                )"
+                                                class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-green-50 disabled:opacity-50">
+                                                <RotateCcw :size="16" />
+                                                {{ beneficiary.verification_status === 'verified' ? 'Remove verification' : 'Verify beneficiary' }}
+                                            </button>
+                                        </template>
+                                    </TableActionMenu>
                                 </div>
                             </td>
                         </tr>

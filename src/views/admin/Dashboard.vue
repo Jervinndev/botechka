@@ -35,6 +35,11 @@ const medicines = ref([])
 const distributionTransactions = ref([])
 const totalDistributionCount = ref(0)
 const distributionPeriod = ref('daily')
+const distributionPeriods = [
+    { id: 'daily', label: 'Daily' },
+    { id: 'weekly', label: 'Weekly' },
+    { id: 'monthly', label: 'Monthly' }
+]
 const distributionError = ref('')
 const purposeEntries = ref([])
 const purposePage = ref(0)
@@ -476,16 +481,23 @@ onBeforeUnmount(() => {
                 </div>
 
                 <div class="bg-white p-6 rounded-2xl border border-gray-100 flex flex-col justify-between">
-                    <div class="flex items-center justify-between">
-                        <h2 class="text-base font-inter font-bold text-gray-800 mb-4">Total Dispensing Records</h2>
-                        <select v-model="distributionPeriod" @change="updateDistributionCharts"
-                            class="text-xs font-inter bg-gray-50 border border-gray-200 text-gray-700 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
-                            <option value="daily">Daily</option>
-                            <option value="weekly">Weekly</option>
-                            <option value="monthly">Monthly</option>
-                        </select>
+                    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <h2 class="text-base font-inter font-bold text-gray-800">Total Dispensing Records</h2>
+                        <div class="flex w-full gap-1 rounded-lg bg-gray-100 p-1 sm:w-auto" role="tablist"
+                            aria-label="Dispensing record period">
+                            <button v-for="period in distributionPeriods" :key="period.id" type="button" role="tab"
+                                :aria-selected="distributionPeriod === period.id"
+                                aria-controls="dispensing-record-chart"
+                                @click="distributionPeriod = period.id; updateDistributionCharts()"
+                                :class="distributionPeriod === period.id
+                                    ? 'bg-blue-700 text-white shadow-sm'
+                                    : 'text-gray-600 hover:bg-gray-200 hover:text-gray-800'"
+                                class="flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition sm:flex-none">
+                                {{ period.label }}
+                            </button>
+                        </div>
                     </div>
-                    <div class="h-64 relative flex items-center justify-center">
+                    <div id="dispensing-record-chart" role="tabpanel" class="h-64 relative flex items-center justify-center">
                         <p v-if="distributionError" class="text-sm text-red-600">{{ distributionError }}</p>
                         <Line v-else :data="lineChartData" :options="lineChartOptions" />
                     </div>

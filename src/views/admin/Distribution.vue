@@ -36,6 +36,7 @@ import { formatDisplayDateTime } from '../../utils/dates.js'
 import { getCachedMyProfile, getMyProfile } from '../../services/Authservices'
 import { formatMedicineSpec } from '../../utils/medicineSpec.js'
 import { getBeneficiaryBudgetSettings } from '../../services/BeneficiaryBudget.js'
+import TableActionMenu from '../../components/admin/TableActionMenu.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -1141,6 +1142,17 @@ watch(() => route.query.requestId, (requestId) => {
                                                 class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 text-gray-500 transition hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40">
                                                 <RotateCcw :size="15" />
                                             </button>
+                                            <TableActionMenu>
+                                                <template #default="{ close }">
+                                                    <button type="button" role="menuitem"
+                                                        :disabled="Boolean(transaction.returned_at || transaction.voided_at)"
+                                                        @click="close(); askVoidTransaction(transaction)"
+                                                        class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40">
+                                                        <X :size="16" />
+                                                        Void dispensing record
+                                                    </button>
+                                                </template>
+                                            </TableActionMenu>
                                         </div>
                                     </td>
                                 </tr>

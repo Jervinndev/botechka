@@ -13,6 +13,7 @@ import { isWithinDateRange } from '../../utils/dateRange.js'
 import { addDaysToDate, formatDisplayDate, getLocalDateString } from '../../utils/dates.js'
 import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '../../utils/expiryAlerts.js'
 import readXlsxFile from 'read-excel-file/browser'
+import TableActionMenu from '../../components/admin/TableActionMenu.vue'
 
 const medicines = ref([])
 const categories = ref([])
@@ -584,16 +585,21 @@ onUnmounted(() => {
                                 class="p-1.5 text-gray-500 border border-gray-300 hover:bg-amber-50 rounded-lg transition">
                                 <Pencil size="22" />
                             </button>
-                            <button title="Archive" @click="archiveMedicine(med)"
-                                class="p-1.5 text-gray-500 border border-gray-300 hover:bg-gray-100 rounded-lg transition">
-                                <Archive size="22" />
-                            </button>
-                            <button v-if="isExpired(med)" type="button" title="Dispose expired batch"
-                                :aria-label="`Dispose expired batch ${med.batch_number}`"
-                                @click="openDisposeBatch(med)"
-                                class="p-1.5 text-red-600 border border-red-200 hover:bg-red-50 rounded-lg transition">
-                                <Trash2 size="22" />
-                            </button>
+                            <TableActionMenu>
+                                <template #default="{ close }">
+                                    <button type="button" role="menuitem" @click="close(); archiveMedicine(med)"
+                                        class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">
+                                        <Archive :size="16" />
+                                        Archive
+                                    </button>
+                                    <button v-if="isExpired(med)" type="button" role="menuitem"
+                                        @click="close(); openDisposeBatch(med)"
+                                        class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50">
+                                        <Trash2 :size="16" />
+                                        Dispose expired batch
+                                    </button>
+                                </template>
+                            </TableActionMenu>
                         </td>
                     </tr>
                 </tbody>
@@ -701,17 +707,21 @@ onUnmounted(() => {
                             <Pencil :size="16" />
                             <span>Edit</span>
                         </button>
-                        <button type="button" title="Archive" @click="archiveMedicine(med)"
-                            class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-gray-200 text-sm text-gray-600 transition hover:bg-gray-100">
-                            <Archive :size="16" />
-                            <span>Archive</span>
-                        </button>
-                        <button v-if="isExpired(med)" type="button" title="Dispose expired batch"
-                            :aria-label="`Dispose expired batch ${med.batch_number}`"
-                            @click="openDisposeBatch(med)"
-                            class="flex min-h-11 items-center justify-center rounded-lg border border-red-200 text-red-600 transition hover:bg-red-50">
-                            <Trash2 :size="18" />
-                        </button>
+                        <TableActionMenu>
+                            <template #default="{ close }">
+                                <button type="button" role="menuitem" @click="close(); archiveMedicine(med)"
+                                    class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100">
+                                    <Archive :size="16" />
+                                    Archive
+                                </button>
+                                <button v-if="isExpired(med)" type="button" role="menuitem"
+                                    @click="close(); openDisposeBatch(med)"
+                                    class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50">
+                                    <Trash2 :size="16" />
+                                    Dispose expired batch
+                                </button>
+                            </template>
+                        </TableActionMenu>
                     </div>
                 </article>
             </template>

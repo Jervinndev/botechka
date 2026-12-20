@@ -3,7 +3,7 @@ import botikaLogo from '../../assets/BotikaWHITE-B0wYbg7D.png'
 </script>
 
 <template>
-    <footer class="border-t border-white/10 bg-[#0B1533] font-outfit antialiased text-slate-300">
+    <footer class="border-t border-white/10 bg-black font-outfit antialiased text-slate-300">
         <div class="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-10 lg:py-14">
             <div class="grid grid-cols-1 gap-9 md:grid-cols-2 lg:grid-cols-4 lg:gap-12">
                 <!-- Brand Info -->
