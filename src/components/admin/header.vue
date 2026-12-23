@@ -14,7 +14,7 @@ const userRole = ref('')
 const Isloading = ref(false)
 const Iscollapsed = ref(true)
 const IsScrolled = ref(false)
-const isTransparentHeader = computed(() => route.path === '/' && !IsScrolled.value)
+const isTransparentHeader = computed(() => route.path === '/' && !IsScrolled.value && Iscollapsed.value)
 const showTopInfo = computed(() => ['/', '/about'].includes(route.path) && !IsScrolled.value)
 
 const handleScroll = () => {
@@ -208,8 +208,9 @@ onUnmounted(() => {
             </div>
 
             <div class="xl:hidden flex rounded-lg p-2.5">
-                <Menu v-if="Iscollapsed" @click="toggle" class="text-white" />
-                <X v-else @click="toggle" class="text-white" />
+                <Menu v-if="Iscollapsed" @click="toggle"
+                    :class="isTransparentHeader ? 'text-white' : 'text-[#003d8d]'" />
+                <X v-else @click="toggle" :class="isTransparentHeader ? 'text-white' : 'text-[#003d8d]'" />
             </div>
         </div>
 
@@ -220,8 +221,9 @@ onUnmounted(() => {
             <div v-if="!Iscollapsed"
                 class="xl:hidden w-full h-screen bg-white border-b border-gray-200 overflow-hidden">
                 <nav class="flex flex-col p-3">
-                    <router-link v-for="link in navLinks" :key="link.label" :to="link.to" @click="toggle"
-                        class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-outfit transition-colors"
+                    <router-link v-for="(link, index) in navLinks" :key="link.label" :to="link.to" @click="toggle"
+                        :style="{ animationDelay: `${index * 25}ms` }"
+                        class="mobile-menu-entry flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-outfit transition-colors"
                         :class="isActive(link) ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-gray-500 hover:bg-gray-50'">
                         <span>{{ link.label }}</span>
                     </router-link>
@@ -229,11 +231,13 @@ onUnmounted(() => {
 
                 <div class="border-t border-gray-100 p-3 flex flex-col gap-2">
                     <button @click="handleAuthAction(); toggle()" :disabled="Isloading"
-                        class="flex items-center justify-center gap-2 bg-gray-100 text-gray-600 font-regular px-5 py-2.5 rounded-xl text-sm transition-all">
+                        style="animation-delay: 150ms"
+                        class="mobile-menu-entry flex items-center justify-center gap-2 bg-gray-100 text-gray-600 font-regular px-5 py-2.5 rounded-xl text-sm transition-all">
                         {{ Isloading ? 'Logging out...' : (isLoggedIn ? 'Logout' : 'Sign in') }}
                     </button>
                     <button @click="handleGetStarted(); toggle()"
-                        class="flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-900 text-white font-regular px-5 py-2.5 rounded-xl text-sm transition-all">
+                        style="animation-delay: 175ms"
+                        class="mobile-menu-entry flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-900 text-white font-regular px-5 py-2.5 rounded-xl text-sm transition-all">
                         {{ isLoggedIn ? 'Dashboard' : 'Get started' }}
                     </button>
                 </div>
@@ -252,5 +256,27 @@ onUnmounted(() => {
         linear-gradient(to bottom, #cbd5e1 1px, transparent 1px);
 
     background-size: 40px 40px;
+}
+
+.mobile-menu-entry {
+    animation: mobile-menu-enter 160ms ease-out both;
+}
+
+@keyframes mobile-menu-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mobile-menu-entry {
+        animation: none;
+    }
 }
 </style>

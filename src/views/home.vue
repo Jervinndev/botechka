@@ -202,7 +202,7 @@ const faqs = ref([
             <img :src="pharmacyPhoto" alt="" aria-hidden="true"
                 class="absolute inset-0 h-full w-full object-cover object-[68%_center]" />
             <div
-                class="absolute inset-0 bg-gradient-to-b from-[#003d8d] via-[#003d8d] to-[#2032FF]/45 lg:bg-gradient-to-r lg:from-[#003d8d] lg:via-[#003d8d]/95 lg:via-55% lg:to-[#2032FF]/20">
+                class="absolute inset-0 bg-gradient-to-b from-[#003d8d] via-[#003d8d] to-[#2032FF]/45 lg:bg-gradient-to-r lg:from-[#003d8d] lg:via-[#003d8d]/95 lg:via-55% lg:to-[#003d8d]/20">
             </div>
             <div class="absolute inset-0 bg-gradient-to-t from-[#101d68]/35 via-transparent to-[#2032FF]/20"></div>
 
