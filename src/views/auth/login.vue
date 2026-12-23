@@ -116,7 +116,7 @@ onMounted(() => {
                 <img :src="botikaBackground" alt="" class="h-full">
             </div>
             <div
-                class="w-full absolute 2xl:h-screen h-fit bg-blue-900/90 2xl:flex hidden flex-col justify-between items-center 2xl:p-10 p-4">
+                class="w-full absolute 2xl:h-screen h-fit bg-[#003d8d]/95 2xl:flex hidden flex-col justify-between items-center 2xl:p-10 p-4">
                 <div class="text-white w-full flex flex-col justify-center items-center gap-6 h-full">
                     <router-link to="/">
                         <div class="flex flex-col items-start justify-start">
@@ -134,7 +134,8 @@ onMounted(() => {
                             Keeping
                             Communities Healthy."
                         </h1>
-                        <p class="text-gray-300 2xl:w-xl mt-3 font-inter text-center">Kapag libre ang gamutan, nabibigyan ng bagong pag-asa <br> ang bawat pamilyang lumalaban.
+                        <p class="text-gray-300 2xl:w-xl mt-3 font-inter text-center">Kapag libre ang gamutan,
+                            nabibigyan ng bagong pag-asa <br> ang bawat pamilyang lumalaban.
                         </p>
                     </div>
                 </div>

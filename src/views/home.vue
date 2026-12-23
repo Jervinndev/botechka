@@ -5,6 +5,7 @@ import {
     ArrowRight,
     CalendarClock,
     CircleUser,
+    FileText,
     Mail,
     MapPin,
     MessageSquare,
@@ -16,9 +17,10 @@ import {
     TrendingUp,
     Van
 } from '@lucide/vue'
-import homeIllustration from '../assets/Vector(1).png'
+import homeIllustration from '../assets/Botikangbayan-BlXzJ0En.jpg'
 import pharmacyPhoto from '../assets/Botikangbayan-BlXzJ0En.jpg'
 import botikaLogo from '../assets/BotikaBLUE-CcOSGtx9.png'
+import phil from '../assets/Screenshot 2026-08-04 113304(2)-DLZsrifL.png'
 import municipalSeal from '../assets/514063935_748733631005529_1252534846408288334_n(1).jpg'
 import { getBeneficiaryCount } from '../services/Beneficiaries'
 
@@ -196,16 +198,16 @@ const faqs = ref([
 
 <template>
     <main class="home-page overflow-hidden bg-white antialiased">
-        <section class="relative isolate min-h-[850px] overflow-hidden bg-[#2032FF]">
+        <section class="relative isolate 2xl:min-h-[953px] min-h-[700px] overflow-hidden bg-[#2032FF]">
             <img :src="pharmacyPhoto" alt="" aria-hidden="true"
                 class="absolute inset-0 h-full w-full object-cover object-[68%_center]" />
             <div
-                class="absolute inset-0 bg-gradient-to-b from-[#2032FF] via-[#2032FF]/85 to-[#2032FF]/45 lg:bg-gradient-to-r lg:from-[#2032FF] lg:via-[#2032FF]/95 lg:via-55% lg:to-[#2032FF]/20">
+                class="absolute inset-0 bg-gradient-to-b from-[#003d8d] via-[#003d8d] to-[#2032FF]/45 lg:bg-gradient-to-r lg:from-[#003d8d] lg:via-[#003d8d]/95 lg:via-55% lg:to-[#2032FF]/20">
             </div>
             <div class="absolute inset-0 bg-gradient-to-t from-[#101d68]/35 via-transparent to-[#2032FF]/20"></div>
 
             <div
-                class="relative mx-auto grid min-h-[680px] max-w-7xl items-center px-5 2xl:px-0 pb-14 pt-28 md:pb-20 lg:grid-cols-2 lg:pt-56">
+                class="relative mx-auto grid min-h-[680px] max-w-7xl items-center px-5 2xl:px-0 pb-14 pt-28 md:pb-20 lg:grid-cols-2 lg:pt-64">
                 <div class="max-w-2xl text-white">
                     <p
                         class="inline-flex items-center gap-2 rounded-full text-xs font-normal tracking-wide text-white backdrop-blur-md sm:text-sm">
@@ -218,27 +220,24 @@ const faqs = ref([
                         <span class="text-blue-100">with care and clarity.</span>
                     </h1>
                     <p class="mt-5 max-w-xl text-base leading-7 text-blue-50 sm:text-lg sm:leading-8">
-                        BOTECHKA helps Botika ng Bayan organize medicine inventory,
-                        <span
-                            class="box-decoration-clone rounded-sm bg-emerald-500 px-2 font-semibold text-slate-50">monitor
-                            expiry dates</span>,
-                        and keep <span
-                            class="box-decoration-clone rounded-sm bg-emerald-500 px-2 font-semibold text-slate-50">dispensing
-                            records clear</span>—supporting dependable service for the Binangonan community.
+                        BOTECHKA helps Botika ng Bayan organize medicine inventory, monitor
+                        expiry dates,
+                        and keep dispensing
+                        records clear—supporting dependable service for the Binangonan community.
                     </p>
-                    <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+                    <div class="mt-8 flex flex-col gap-3 2xl:flex-row">
                         <RouterLink to="/login"
-                            class="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-6 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                            class="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-semibold text-black transition hover:bg-emerald-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                             Sign in to BOTECHKA
                             <ArrowRight :size="17" />
                         </RouterLink>
                         <RouterLink to="/#services"
-                            class="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/50 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                            class="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/20 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                             Explore the system
                         </RouterLink>
                     </div>
                     <div
-                        class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/25 pt-5 text-sm text-blue-50">
+                        class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/10 pt-5 text-sm text-blue-50">
                         <span class="inline-flex items-center gap-2">
                             <ShieldCheck :size="17" class="text-white" />
                             Built for community medicine services
@@ -257,12 +256,27 @@ const faqs = ref([
             <div
                 class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 py-6 sm:px-8 md:flex-row lg:px-0">
                 <div class="flex items-center gap-4">
-                    <img :src="municipalSeal" alt="Municipality of Binangonan seal"
-                        class="h-12 w-12 shrink-0 object-contain" />
                     <div>
                         <p class="text-sm font-semibold text-slate-800">Serving the Binangonan community</p>
                         <p class="mt-1 text-xs text-slate-500 sm:text-sm">A medicine management platform for Botika ng
                             Bayan in Barangay Calumpang.</p>
+                    </div>
+                </div>
+                <div class="community-logos w-full md:w-[340px] md:shrink-0 lg:w-[460px] xl:w-[520px]"
+                    aria-label="Community logos">
+                    <div class="community-logo-track">
+                        <div class="community-logo-group">
+                            <img :src="municipalSeal" alt="Municipality of Binangonan"
+                                class="h-12 w-auto shrink-0 object-contain" />
+                            <img :src="botikaLogo" alt="BOTECHKA Botika ng Bayan"
+                                class="h-12 w-auto shrink-0 object-contain" />
+                            <img :src="phil" alt="" class="h-12 w-auto shrink-0 object-contain" />
+                        </div>
+                        <div class="community-logo-group" aria-hidden="true">
+                            <img :src="municipalSeal" alt="" class="h-12 w-auto shrink-0 object-contain" />
+                            <img :src="botikaLogo" alt="" class="h-12 w-auto shrink-0 object-contain" />
+                            <img :src="phil" alt="" class="h-12 w-auto shrink-0 object-contain" />
+                        </div>
                     </div>
                 </div>
             </div>
@@ -310,7 +324,7 @@ const faqs = ref([
             </div>
         </section>
 
-        <section id="services" class="scroll-mt-24 bg-[#F7F9FF] px-5 py-16 sm:px-8 md:py-20 lg:px-10">
+        <section id="services" class="scroll-mt-24 bg-gray-50 px-5 py-16 sm:px-8 md:py-20 lg:px-10">
             <div class="mx-auto max-w-7xl">
                 <div class="mx-auto max-w-2xl text-center">
                     <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Key features</p>
@@ -332,10 +346,9 @@ const faqs = ref([
             </div>
         </section>
 
-        <section class="px-5 py-12 sm:px-8 lg:px-10 bg-[#2032FF]">
+        <section class="px-5 py-12 sm:px-8 lg:px-10 bg-[#003d8d]">
             <div class="mx-auto max-w-7xl">
-                <div
-                    class="relative isolate overflow-hidden rounded-2xl bg-[#2032FF] px-6 py-8 text-white sm:px-9 sm:py-10 lg:px-12">
+                <div class="relative isolate overflow-hidden rounded-2xl px-6 py-8 text-white">
                     <span aria-hidden="true"
                         class="pointer-events-none absolute -right-3 -top-14 font-serif text-[190px] leading-none text-white/10 sm:right-4 sm:-top-20 sm:text-[260px]">“</span>
                     <div class="relative flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
@@ -351,10 +364,8 @@ const faqs = ref([
                             </h2>
                             <blockquote
                                 class="mt-2 max-w-2xl text-sm leading-5 text-blue-50 sm:mt-3 sm:text-base sm:leading-7">
-                                BOTECHKA helps staff keep medicine details
-                                <span
-                                    class="box-decoration-clone rounded-sm bg-emerald-500 px-2 font-semibold text-slate-50">organized
-                                    from receiving through dispensing</span>,
+                                BOTECHKA helps staff keep medicine details organized
+                                from receiving through dispensing,
                                 ready for review.
                             </blockquote>
                         </div>
@@ -398,7 +409,7 @@ const faqs = ref([
             </div>
         </section>
 
-        <section id="guidelines" class="scroll-mt-24 bg-[#F7F9FF] px-5 py-16 sm:px-8 md:py-20 lg:px-10">
+        <section id="guidelines" class="scroll-mt-24 bg-gray-50 px-5 py-16 sm:px-8 md:py-20 lg:px-10">
             <div class="mx-auto max-w-7xl">
                 <div class="max-w-2xl">
                     <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Before your visit</p>
@@ -409,10 +420,8 @@ const faqs = ref([
                 </div>
                 <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <article v-for="guideline in visitGuidelines" :key="guideline.title"
-                        class="rounded-xl border border-slate-200 bg-white p-5">
-                        <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-[#2032FF]">
-                            <component :is="guideline.icon" :size="20" />
-                        </span>
+                        class="rounded-lg border border-slate-200/80 bg-white p-5 transition hover:border-slate-300">
+                        <component :is="guideline.icon" :size="20" class="text-[#2032FF]" />
                         <h3 class="mt-4 text-sm font-semibold text-slate-900">{{ guideline.title }}</h3>
                         <p class="mt-2 text-sm leading-6 text-slate-600">{{ guideline.description }}</p>
                     </article>
@@ -420,7 +429,7 @@ const faqs = ref([
             </div>
         </section>
 
-        <section id="community" class="scroll-mt-24 bg-[#F7F9FF] px-5 py-16 sm:px-8 md:py-20 lg:px-10">
+        <section id="community" class="scroll-mt-24 bg-gray-50 px-5 py-16 sm:px-8 md:py-20 lg:px-10">
             <div class="mx-auto grid max-w-7xl gap-10 lg:grid-cols-2 lg:items-start lg:gap-16">
                 <div>
                     <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">Why choose BOTECHKA</p>
@@ -469,7 +478,7 @@ const faqs = ref([
             </div>
         </section>
 
-        <section id="how-it-works" class="scroll-mt-24 bg-[#F7F9FF] py-16 md:py-20 px-4">
+        <section id="how-it-works" class="scroll-mt-24 bg-gray-50 py-16 md:py-20 px-4">
             <div class="mx-auto max-w-7xl">
                 <div class="mx-auto max-w-2xl text-center">
                     <p class="text-xs font-bold uppercase tracking-[0.18em] text-[#2032FF]">How it works</p>
@@ -481,16 +490,14 @@ const faqs = ref([
                     </p>
                 </div>
                 <div class="mx-auto mt-10 grid max-w-7xl gap-5 lg:grid-cols-2">
-                    <article class="relative isolate overflow-hidden rounded-2xl bg-[#2032FF] p-5 text-white sm:p-7">
+                    <article
+                        class="relative isolate overflow-hidden rounded-2xl border border-white/20 bg-[#003d8d] p-5 text-white shadow-sm sm:p-7">
                         <span aria-hidden="true"
                             class="pointer-events-none absolute -right-2 -top-5 text-[110px] font-bold leading-none text-white/10 sm:text-[140px]">01</span>
                         <div class="relative">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="flex min-w-0 items-center gap-3">
-                                    <span
-                                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/10">
-                                        <CircleUser :size="21" />
-                                    </span>
+                                    <CircleUser :size="21" class="shrink-0 text-white" />
                                     <div class="min-w-0">
                                         <p class="text-xs font-semibold uppercase tracking-wide text-blue-100">Para sa
                                             benepisyaryo</p>
@@ -502,14 +509,14 @@ const faqs = ref([
                                     {{ beneficiarySteps.length }} steps
                                 </span>
                             </div>
-                            <ol class="mt-7 divide-y divide-white/20">
+                            <ol class="mt-7 grid gap-3">
                                 <li v-for="step in beneficiarySteps" :key="step.num"
-                                    class="flex gap-3 py-4 first:pt-0 last:pb-0">
+                                    class="rounded-xl border border-white/10 bg-white/10 p-4">
                                     <span
-                                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/35 bg-white/10 text-xs font-bold text-white">
+                                        class="flex h-8 w-8 items-center justify-center rounded-md border border-white/20 bg-white/10 text-xs font-bold text-white">
                                         {{ step.num }}
                                     </span>
-                                    <div class="min-w-0 pt-0.5">
+                                    <div class="mt-3 min-w-0">
                                         <h4 class="text-sm font-semibold text-white">{{ step.title }}</h4>
                                         <p class="mt-1 text-sm leading-6 text-blue-100">{{ step.desc }}</p>
                                     </div>
@@ -519,16 +526,13 @@ const faqs = ref([
                     </article>
 
                     <article
-                        class="relative isolate overflow-hidden rounded-2xl border border-blue-100 bg-[#EEF3FF] p-5 text-slate-900 sm:p-7">
+                        class="relative isolate overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-sm sm:p-7">
                         <span aria-hidden="true"
                             class="pointer-events-none absolute -right-2 -top-5 text-[110px] font-bold leading-none text-[#2032FF]/10 sm:text-[140px]">02</span>
                         <div class="relative">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="flex min-w-0 items-center gap-3">
-                                    <span
-                                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-emerald-400 bg-white text-[#2032FF]">
-                                        <Stethoscope :size="21" />
-                                    </span>
+                                    <Stethoscope :size="21" class="shrink-0 text-[#2032FF]" />
                                     <div class="min-w-0">
                                         <p class="text-xs font-semibold uppercase tracking-wide text-[#2032FF]">Para sa
                                             staff</p>
@@ -540,14 +544,14 @@ const faqs = ref([
                                     {{ staffSteps.length }} steps
                                 </span>
                             </div>
-                            <ol class="mt-7 divide-y divide-blue-100">
+                            <ol class="mt-7 grid gap-3">
                                 <li v-for="step in staffSteps" :key="step.num"
-                                    class="flex gap-3 py-4 first:pt-0 last:pb-0">
+                                    class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                                     <span
-                                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-blue-100 bg-white text-xs font-bold text-[#2032FF]">
+                                        class="flex h-8 w-8 items-center justify-center rounded-md border border-blue-100 bg-white text-xs font-bold text-[#2032FF]">
                                         {{ step.num }}
                                     </span>
-                                    <div class="min-w-0 pt-0.5">
+                                    <div class="mt-3 min-w-0">
                                         <h4 class="text-sm font-semibold text-slate-900">{{ step.title }}</h4>
                                         <p class="mt-1 text-sm leading-6 text-slate-600">{{ step.desc }}</p>
                                     </div>
@@ -572,7 +576,7 @@ const faqs = ref([
                         or program guidelines.
                     </p>
                     <a href="mailto:support@botechka.local"
-                        class="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#2032FF] px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2032FF]">
+                        class="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#003d8d] px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2032FF]">
                         <Mail :size="17" />
                         Contact the team
                         <ArrowRight :size="16" />
@@ -654,5 +658,40 @@ const faqs = ref([
 .home-page [class~="text-[#1728db]"],
 .home-page .text-blue-800 {
     color: var(--page-accent-hover);
+}
+
+.community-logos {
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+
+.community-logo-track,
+.community-logo-group {
+    display: flex;
+    align-items: center;
+}
+
+.community-logo-track {
+    width: max-content;
+    animation: community-logo-scroll 24s linear infinite;
+}
+
+.community-logo-group {
+    flex-shrink: 0;
+    gap: 2rem;
+    padding-right: 2rem;
+}
+
+@keyframes community-logo-scroll {
+    to {
+        transform: translateX(-50%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .community-logo-track {
+        animation: none;
+    }
 }
 </style>
