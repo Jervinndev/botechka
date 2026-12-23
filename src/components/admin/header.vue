@@ -129,7 +129,10 @@ onUnmounted(() => {
 <template>
     <LoadingModal v-if="Isloading" />
     <header class="fixed top-0 z-50 w-full font-sans antialiased backdrop-blur-2xl transition-colors duration-200"
-        :class="isTransparentHeader ? 'bg-transparent' : 'border-b border-slate-200 bg-white/95'">
+        :class="[
+            isTransparentHeader ? 'bg-transparent' : 'border-b border-slate-200',
+            !Iscollapsed ? 'bg-white' : !isTransparentHeader ? 'bg-white/95' : ''
+        ]">
         <div v-if="showTopInfo" class="hidden border-b border-slate-100 bg-white px-4 py-4 text-slate-700 xl:block">
 
             <div class="mx-auto max-w-7xl flex w-full justify-between items-center gap-2">
