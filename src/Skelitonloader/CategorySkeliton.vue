@@ -1,5 +1,5 @@
 <template>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+    <div data-category-skeleton class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
         <!-- Skeleton Card 1 -->
         <div class="bg-white p-4 rounded-xl border border-gray-100 animate-pulse flex flex-col gap-3 w-full">
             <div class="space-y-2">

@@ -1,9 +1,11 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, nextTick, watch, onBeforeUnmount } from 'vue'
+import gsap from 'gsap'
 import { Moon, Palette, Sun, LaptopMinimal } from '@lucide/vue'
 import { getMyBeneficiary, getMyProfile, saveMyBeneficiaryProfile } from '../../services/Authservices'
 import { useDark } from '../../composable/useDark'
 import { calculateAge } from '../../utils/dates.js'
+import AdminProfileSkeleton from '../../Skelitonloader/AdminProfileSkeleton.vue'
 
 const profile = ref(null)
 const beneficiary = ref(null)
@@ -24,6 +26,8 @@ const form = reactive({
     barangay: ''
 })
 const { theme, setTheme } = useDark()
+const settingsRoot = ref(null)
+let settingsAnimation
 
 const themeOptions = [
     { value: 'light', label: 'Light', description: 'Use a bright appearance.', Icon: Sun },
@@ -133,18 +137,41 @@ async function saveProfile() {
 }
 
 onMounted(loadProfile)
+
+watch(isLoading, async (loading) => {
+    if (loading) return
+    await nextTick()
+    settingsAnimation?.revert()
+    settingsAnimation = gsap.context(() => {
+        gsap.fromTo(
+            settingsRoot.value?.querySelectorAll('[data-profile-header], [data-profile-card], [data-profile-field]') || [],
+            { y: 14, opacity: 0 },
+            {
+                y: 0,
+                opacity: 1,
+                duration: 0.5,
+                stagger: 0.065,
+                ease: 'power2.out',
+                clearProps: 'transform,opacity'
+            }
+        )
+    }, settingsRoot.value)
+})
+
+onBeforeUnmount(() => settingsAnimation?.revert())
 </script>
 
 <template>
-    <section class="mx-auto max-w-3xl font-inter text-slate-900">
-        <header class="mb-6">
+    <AdminProfileSkeleton v-if="isLoading" variant="beneficiary" />
+    <section v-else ref="settingsRoot" class="mx-auto max-w-3xl font-inter text-slate-900">
+        <header data-profile-header class="mb-6">
             <h1 class="flex items-center gap-2 text-xl font-bold text-slate-800">
                 <Palette :size="22" /> My Settings
             </h1>
             <p class="mt-1 text-sm text-slate-500">Manage your profile details and dashboard appearance.</p>
         </header>
 
-        <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+        <section data-profile-card class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 class="text-base font-semibold text-slate-800">Beneficiary profile</h2>
@@ -170,7 +197,7 @@ onMounted(loadProfile)
                 {{ successMessage }}
             </p>
             <form v-if="!isLoading && beneficiary" novalidate @submit.prevent="saveProfile" class="mt-5 grid gap-4 sm:grid-cols-2">
-                <label class="grid gap-1 text-sm text-slate-600">
+                <label data-profile-field class="grid gap-1 text-sm text-slate-600">
                     <span>First name <span aria-hidden="true" class="text-red-500">*</span></span>
                     <input v-model="form.first_name" required
                         class="rounded-lg border border-slate-200 bg-slate-50 p-2 text-slate-900">

@@ -136,25 +136,25 @@ onUnmounted(() => {
                 <router-link to="/" class="flex items-center gap-2">
                     <img :src="botikaBlueLogo" alt="RHUBoTechka logo" class="w-30 h-12 object-contain">
                 </router-link>
+                <p class="flex items-center justify-center gap-1.5 text-center text-xs sm:text-sm">
+                    <MapPin :size="14" class="shrink-0 text-[#E88832]" />
+                    Barangay Calumpang, Binangonan, Rizal
+                </p>
                 <div>
                     <div class="flex items-end justify-end gap-2.5" aria-hidden="true">
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#2032FF] text-white">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#003d8d] text-white">
                             <span class="text-lg font-bold leading-none">f</span>
                         </span>
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#2032FF] text-white">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#003d8d] text-white">
                             <MapPin :size="17" />
                         </span>
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#2032FF] text-white">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#003d8d] text-white">
                             <Camera :size="17" />
                         </span>
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#2032FF] text-white">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#003d8d] text-white">
                             <span class="text-xs font-bold leading-none">in</span>
                         </span>
                     </div>
-                    <p class="flex items-center justify-center gap-1.5 text-center text-xs sm:text-sm">
-                        <MapPin :size="14" class="shrink-0 text-[#E88832]" />
-                        Barangay Calumpang, Binangonan, Rizal
-                    </p>
                 </div>
             </div>
         </div>
@@ -169,8 +169,8 @@ onUnmounted(() => {
                 <div v-for="link in navLinks" :key="link.label" class="group relative">
                     <router-link :to="link.to" class="relative inline-flex items-center gap-1 pb-1 transition-colors"
                         :class="isActive(link)
-                            ? (isTransparentHeader ? 'font-semibold text-white' : 'font-semibold text-[#2032FF]')
-                            : (isTransparentHeader ? 'hover:text-blue-100' : 'hover:text-[#2032FF]')"
+                            ? (isTransparentHeader ? 'font-semibold text-white' : 'font-semibold text-[#003d8d]')
+                            : (isTransparentHeader ? 'hover:text-blue-100' : 'hover:text-[#003d8d]')"
                         :aria-haspopup="link.label === 'Services' ? 'true' : undefined"
                         :aria-controls="link.label === 'Services' ? 'services-menu' : undefined">
                         {{ link.label }}
@@ -186,7 +186,7 @@ onUnmounted(() => {
                         <div class="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 shadow-xl">
                             <router-link v-for="service in serviceMenuLinks" :key="service.hash"
                                 :to="{ path: '/', hash: service.hash }"
-                                class="block rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-blue-50 hover:text-[#2032FF] focus-visible:bg-blue-50 focus-visible:text-[#2032FF] focus-visible:outline-none">
+                                class="block rounded-lg px-3 py-2.5 text-sm transition-colors font-semibold hover:bg-blue-50 hover:text-[#003d8d] focus-visible:bg-blue-50 focus-visible:text-[#2032FF] focus-visible:outline-none">
                                 {{ service.label }}
                             </router-link>
                         </div>
@@ -196,20 +196,20 @@ onUnmounted(() => {
 
             <div class="xl:flex hidden items-center gap-3 font-outfit">
                 <button @click="handleAuthAction" :disabled="Isloading"
-                    class="rounded-lg border px-4 py-2 text-sm font-regular transition-all" :class="isTransparentHeader
-                        ? 'border-white/30 bg-white/10 text-white hover:bg-white/20'
-                        : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'">
+                    class="rounded-lg px-4 py-2 text-sm font-semibold transition-all" :class="isTransparentHeader
+                        ? 'text-white'
+                        : ' bg-slate-100 text-slate-700 '">
                     {{ Isloading ? 'Logging out...' : (isLoggedIn ? 'Logout' : 'Sign in') }}
                 </button>
-                <button @click="handleGetStarted"
-                    class="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition-all hover:bg-[#1728db]">
+                <button @click="handleGetStarted" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all"
+                    :class="isTransparentHeader ? 'text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
                     {{ isLoggedIn ? 'Dashboard' : 'Get started' }}
                 </button>
             </div>
 
-            <div class="xl:hidden flex rounded-lg bg-white p-2.5">
-                <Menu v-if="Iscollapsed" @click="toggle" class="text-black" />
-                <X v-else @click="toggle" class="text-black" />
+            <div class="xl:hidden flex rounded-lg p-2.5">
+                <Menu v-if="Iscollapsed" @click="toggle" class="text-white" />
+                <X v-else @click="toggle" class="text-white" />
             </div>
         </div>
 
@@ -217,7 +217,8 @@ onUnmounted(() => {
         <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0 -translate-y-2"
             enter-to-class="opacity-100 translate-y-0" leave-active-class="transition duration-150 ease-in"
             leave-from-class="opacity-100 translate-y-0" leave-to-class="opacity-0 -translate-y-2">
-            <div v-if="!Iscollapsed" class="xl:hidden w-full bg-white border-b border-gray-200 overflow-hidden">
+            <div v-if="!Iscollapsed"
+                class="xl:hidden w-full h-screen bg-white border-b border-gray-200 overflow-hidden">
                 <nav class="flex flex-col p-3">
                     <router-link v-for="link in navLinks" :key="link.label" :to="link.to" @click="toggle"
                         class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-outfit transition-colors"

@@ -25,6 +25,9 @@ import {
 } from '../../services/Authservices.js'
 import { getMyActivityLog } from '../../services/AuditTrail.js'
 import { formatDisplayDate } from '../../utils/dates.js'
+import AdminProfileSkeleton from '../../Skelitonloader/AdminProfileSkeleton.vue'
+import { nextTick, watch, onBeforeUnmount } from 'vue'
+import gsap from 'gsap'
 
 const profile = ref(null)
 const activities = ref([])
@@ -55,6 +58,8 @@ const passwordSuccess = ref('')
 const dateFilter = ref('7')
 const currentPage = ref(1)
 const pageSize = 6
+const profileRoot = ref(null)
+let profileAnimation
 
 const form = ref({
     fname: '',
@@ -359,11 +364,34 @@ async function updatePassword() {
 
 onMounted(loadData)
 onUnmounted(clearAvatarPreview)
+
+watch(isLoading, async (loading) => {
+    if (loading) return
+    await nextTick()
+    profileAnimation?.revert()
+    profileAnimation = gsap.context(() => {
+        gsap.fromTo(
+            profileRoot.value?.querySelectorAll('[data-profile-header], [data-profile-card], [data-profile-section]') || [],
+            { y: 16, opacity: 0 },
+            {
+                y: 0,
+                opacity: 1,
+                duration: 0.55,
+                stagger: 0.09,
+                ease: 'power2.out',
+                clearProps: 'transform,opacity'
+            }
+        )
+    }, profileRoot.value)
+})
+
+onBeforeUnmount(() => profileAnimation?.revert())
 </script>
 
 <template>
-    <div class="h-fit space-y-4 pb-4 font-sans text-slate-900">
-        <header class="flex items-start justify-between gap-4">
+    <AdminProfileSkeleton v-if="isLoading" variant="staff" />
+    <div v-else ref="profileRoot" class="h-fit space-y-4 pb-4 font-sans text-slate-900">
+        <header data-profile-header class="flex items-start justify-between gap-4">
             <div>
                 <h1 class="text-lg font-bold text-slate-900">
                     User Profile Management
@@ -382,15 +410,10 @@ onUnmounted(clearAvatarPreview)
             class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {{ errorMessage }}
         </p>
-        <div v-else-if="isLoading"
-            class="rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500">
-            Loading your profile...
-        </div>
-
         <template v-else-if="profile">
             <div class="grid items-start gap-4 xl:grid-cols-[minmax(245px,0.78fr)_minmax(0,2fr)]">
                 <div class="space-y-4">
-                    <section class="overflow-hidden rounded-2xl bg-gradient-to-br from-blue-700 via-blue-700 to-indigo-800 p-5 text-white">
+                    <section data-profile-card class="overflow-hidden rounded-2xl bg-gradient-to-br from-blue-700 via-blue-700 to-indigo-800 p-5 text-white">
                         <div class="flex flex-col items-center text-center">
                             <div class="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-white/25 bg-white/15 text-2xl font-bold">
                                 <img v-if="profile.avatar_url && !profileAvatarFailed" :src="profile.avatar_url"
@@ -419,7 +442,7 @@ onUnmounted(clearAvatarPreview)
                         </div>
                     </section>
 
-                    <section class="rounded-2xl border border-slate-200 bg-white p-4">
+                    <section data-profile-card class="rounded-2xl border border-slate-200 bg-white p-4">
                         <div class="mb-4">
                             <h2 class="font-semibold text-slate-900">Contact information</h2>
                             <p class="mt-1 text-xs text-slate-500">Details associated with your profile.</p>
@@ -464,7 +487,7 @@ onUnmounted(clearAvatarPreview)
                     </section>
                 </div>
 
-                <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <section data-profile-section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                     <div class="border-b border-slate-100 pb-5">
                         <h2 class="text-lg font-semibold text-slate-900">Personal information</h2>
                         <p class="mt-1 text-sm text-slate-500">Update the details saved to your account profile.</p>

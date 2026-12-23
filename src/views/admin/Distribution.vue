@@ -37,6 +37,8 @@ import { getCachedMyProfile, getMyProfile } from '../../services/Authservices'
 import { formatMedicineSpec } from '../../utils/medicineSpec.js'
 import { getBeneficiaryBudgetSettings } from '../../services/BeneficiaryBudget.js'
 import TableActionMenu from '../../components/admin/TableActionMenu.vue'
+import AdminFullPageSkeleton from '../../Skelitonloader/AdminFullPageSkeleton.vue'
+import { usePageEntrance } from '../../composable/usePageEntrance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -65,6 +67,7 @@ const optionsError = ref('')
 const transactions = ref([])
 const dispenserProfile = ref(getCachedMyProfile())
 const isLoadingTransactions = ref(false)
+const { pageRoot } = usePageEntrance(computed(() => isLoadingOptions.value || isLoadingTransactions.value))
 const transactionsError = ref('')
 const successMessage = ref('')
 const transactionSearchQuery = ref('')
@@ -684,9 +687,10 @@ watch(() => route.query.requestId, (requestId) => {
 </script>
 
 <template>
-    <section class="w-full">
+    <AdminFullPageSkeleton v-if="isLoadingOptions || isLoadingTransactions" variant="dispensing" />
+    <section v-else ref="pageRoot" class="w-full">
         <!-- HEADER -->
-        <div class="flex justify-between items-center gap-4">
+        <div data-page-header class="flex justify-between items-center gap-4">
             <div>
                 <h1 class="font-inter font-bold text-[#404040] text-lg">Dispensing</h1>
                 <p class="text-sm text-[#808080]">Manage medicine dispensing and records</p>
@@ -695,7 +699,7 @@ watch(() => route.query.requestId, (requestId) => {
             <AdminTopActions />
         </div>
         <div class="grid grid-cols-1 mt-4 gap-4 items-start">
-            <div class="w-full grid 2xl:grid-cols-2 grid-cols-1 gap-4 min-w-0">
+            <div data-page-section class="w-full grid 2xl:grid-cols-2 grid-cols-1 gap-4 min-w-0">
                 <div class="bg-white p-4 w-full rounded-lg border border-gray-100">
                     <div>
                         <h1 class="font-bold text-xl text-gray-800">New Dispensing</h1>
@@ -1081,7 +1085,7 @@ watch(() => route.query.requestId, (requestId) => {
                             </tr>
                             <template v-for="transaction in paginatedTransactions"
                                 :key="transaction.distribution_transaction_id">
-                                <tr @click="toggleTransaction(transaction.distribution_transaction_id)"
+                                <tr data-page-row @click="toggleTransaction(transaction.distribution_transaction_id)"
                                     @keydown.enter="toggleTransaction(transaction.distribution_transaction_id)"
                                     tabindex="0" role="button"
                                     :aria-expanded="expandedTransactionId === transaction.distribution_transaction_id"

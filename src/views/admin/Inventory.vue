@@ -14,6 +14,8 @@ import { addDaysToDate, formatDisplayDate, getLocalDateString } from '../../util
 import { DEFAULT_EXPIRATION_ALERT_DAYS, getMedicineExpirationAlertDays } from '../../utils/expiryAlerts.js'
 import readXlsxFile from 'read-excel-file/browser'
 import TableActionMenu from '../../components/admin/TableActionMenu.vue'
+import AdminFullPageSkeleton from '../../Skelitonloader/AdminFullPageSkeleton.vue'
+import { usePageEntrance } from '../../composable/usePageEntrance.js'
 
 const medicines = ref([])
 const categories = ref([])
@@ -22,6 +24,7 @@ const selectedInventoryFilter = ref('all')
 const route = useRoute()
 const router = useRouter()
 const isLoading = ref(false)
+const { pageRoot } = usePageEntrance(isLoading)
 const isAddModalOpen = ref(false)
 const IsAddstockOpen = ref(false)
 const isEditModalOpen = ref(false)
@@ -419,8 +422,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <section>
-        <div class="flex items-center justify-between">
+    <AdminFullPageSkeleton v-if="isLoading" variant="table" />
+    <section v-else ref="pageRoot">
+        <div data-page-header class="flex items-center justify-between">
             <div>
                 <h1 class="font-inter font-bold text-[#404040] text-lg">Inventory</h1>
                 <p class="text-sm text-[#808080]">Manage your medicine resources</p>
@@ -428,7 +432,7 @@ onUnmounted(() => {
             <AdminTopActions />
         </div>
 
-        <div class="mt-4">
+        <div data-page-section class="mt-4">
             <div class="bg-white p-2 rounded-md flex-row 2xl:flex w-full gap-2 items-center justify-between">
                 <input type="text" placeholder="Search medicines...." class="p-2 bg-gray-100 w-full rounded-md"
                     v-model="searchQuery">
@@ -480,7 +484,7 @@ onUnmounted(() => {
             </div>
         </div>
 
-        <div class="mt-4 overflow-x-auto rounded-md bg-white p-2" role="tablist" aria-label="Filter inventory by stock status">
+        <div data-page-section class="mt-4 overflow-x-auto rounded-md bg-white p-2" role="tablist" aria-label="Filter inventory by stock status">
             <div class="flex min-w-max gap-2 font-inter">
                 <button v-for="filter in inventoryFilters" :key="filter.id" type="button" role="tab"
                     :aria-selected="selectedInventoryFilter === filter.id"
@@ -531,7 +535,7 @@ onUnmounted(() => {
                     </tr>
                 </tbody>
                 <tbody v-else class="divide-y divide-gray-100 w-full">
-                    <tr v-for="med in paginatedMedicines" :key="med.batch_id"
+                    <tr v-for="med in paginatedMedicines" :key="med.batch_id" data-page-row
     class="grid grid-cols-12 items-center hover:bg-gray-50 w-full">
                         <td class="flex item-center justify-start text-center gap-3 p-3 text-gray-700">
                             <img v-if="med.image_url" :src="med.image_url" :alt="`${med.medicine_name} image`"

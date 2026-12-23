@@ -90,7 +90,7 @@ onMounted(() => {
                 <img :src="botikaBackground" alt="" class="h-full">
             </div>
             <div
-                class="w-full absolute 2xl:h-screen h-fit bg-blue-900/90 2xl:flex hidden flex-col justify-between items-center 2xl:p-10 p-4">
+                class="w-full absolute 2xl:h-screen h-fit bg-[#003d8d]/95 2xl:flex hidden flex-col justify-between items-center 2xl:p-10 p-4">
                 <div class="text-white w-full flex flex-col justify-center items-center gap-6 h-full">
                     <router-link to="/">
                         <div class="flex flex-col items-start justify-start">
@@ -146,17 +146,13 @@ onMounted(() => {
                                 class="bg-gray-50 w-full border border-gray-200 rounded-lg p-2 focus:outline-none focus:border-none focus:ring-2 focus:ring-blue-700"
                                 placeholder="eg. John Juan" required>
                         </div>
-                       <div class="flex flex-col gap-1">
+                        <div class="flex flex-col gap-1">
                             <label for="middleName" class="text-[#404040] font-inter text-sm font-small">
                                 Middle name <span class="text-gray-400"></span>
                             </label>
-                            <input
-                                v-model="middleName"
-                                type="text"
-                                id="middleName"
+                            <input v-model="middleName" type="text" id="middleName"
                                 class="bg-gray-50 w-full border border-gray-200 rounded-lg p-2 focus:outline-none focus:border-none focus:ring-2 focus:ring-blue-700"
-                                placeholder="eg. Anain"
-                            >
+                                placeholder="eg. Anain">
                         </div>
                     </div>
                     <div class="flex flex-col gap-1 col-span-2 2xl:col-span-1">

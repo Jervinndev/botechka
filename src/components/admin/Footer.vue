@@ -3,7 +3,7 @@ import botikaLogo from '../../assets/BotikaWHITE-B0wYbg7D.png'
 </script>
 
 <template>
-    <footer class="border-t border-white/10 bg-black font-outfit antialiased text-slate-300">
+    <footer class="border-t border-white/10 bg-blue-950 font-outfit antialiased text-slate-300">
         <div class="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-10 lg:py-14">
             <div class="grid grid-cols-1 gap-9 md:grid-cols-2 lg:grid-cols-4 lg:gap-12">
                 <!-- Brand Info -->
@@ -14,7 +14,8 @@ import botikaLogo from '../../assets/BotikaWHITE-B0wYbg7D.png'
                         </router-link>
                     </div>
                     <p class="max-w-xs text-sm leading-6 text-slate-300">
-                        A medicine management system supporting Botika ng Bayan in Barangay Calumpang, Binangonan, Rizal.
+                        A medicine management system supporting Botika ng Bayan in Barangay Calumpang, Binangonan,
+                        Rizal.
                     </p>
                 </div>
 
@@ -33,8 +34,8 @@ import botikaLogo from '../../assets/BotikaWHITE-B0wYbg7D.png'
                                 class="transition-colors hover:text-white">Guidelines</router-link></li>
                         <li><router-link to="/#how-it-works" class="transition-colors hover:text-white">How it
                                 works</router-link></li>
-                        <li><router-link to="/#contact"
-                                class="transition-colors hover:text-white">Contact</router-link></li>
+                        <li><router-link to="/#contact" class="transition-colors hover:text-white">Contact</router-link>
+                        </li>
                     </ul>
                 </div>
 

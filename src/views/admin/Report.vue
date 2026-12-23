@@ -5,6 +5,8 @@ import { supabase } from '../../supabase/supabase'
 import AdminTopActions from '../../components/admin/AdminTopActions.vue'
 import ViewSkeliton from '../../Skelitonloader/ViewSkeliton.vue'
 import { addDaysToDate, formatDisplayDate, formatDisplayDateTime, getLocalDateString } from '../../utils/dates.js'
+import AdminFullPageSkeleton from '../../Skelitonloader/AdminFullPageSkeleton.vue'
+import { usePageEntrance } from '../../composable/usePageEntrance.js'
 
 const reportTypes = ['Category', 'Inventory', 'Dispensing', 'Beneficiary', 'Supplier', 'Audit Trail', 'Return']
 const inventoryStatusFilters = ['All', 'In Stock', 'Low Stock', 'Out of Stock', 'Expiring Soon', 'Expired', 'Disposed']
@@ -23,6 +25,7 @@ const reportData = ref({
     auditLogs: []
 })
 const isLoading = ref(false)
+const { pageRoot } = usePageEntrance(isLoading)
 const errorMessage = ref('')
 let currentDateTimer
 
@@ -380,8 +383,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="font-inter text-slate-900">
-        <header class="mb-4 flex items-center justify-between">
+    <AdminFullPageSkeleton v-if="isLoading" variant="table" />
+    <div v-else ref="pageRoot" class="font-inter text-slate-900">
+        <header data-page-header class="mb-4 flex items-center justify-between">
             <div>
                 <h1 class="font-inter text-lg font-bold text-[#404040]">Reports</h1>
                 <p class="text-sm text-[#808080]">Overview of inventory, dispensing, and beneficiary records</p>
@@ -397,7 +401,7 @@ onUnmounted(() => {
             </button>
         </nav>
 
-        <section class="rounded-xl border border-gray-100 bg-white p-5">
+        <section data-page-section class="rounded-xl border border-gray-100 bg-white p-5">
             <div class="mb-4 flex flex-wrap items-start justify-between gap-4">
                 <div class="flex items-center gap-3">
                     <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
@@ -463,7 +467,7 @@ onUnmounted(() => {
                                 <span v-else>{{ errorMessage || 'No records found.' }}</span>
                             </td>
                         </tr>
-                        <tr v-for="(row, index) in reportRows" :key="row.id || index"
+                        <tr v-for="(row, index) in reportRows" :key="row.id || index" data-page-row
                             class="transition-colors odd:bg-white even:bg-gray-50 hover:bg-blue-50">
                             <td v-for="([key]) in reportColumns" :key="key"
                                 class="whitespace-pre-line px-4 py-3.5 leading-5 text-slate-700">
